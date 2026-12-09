@@ -78,6 +78,7 @@ const UI = {
   orig(row) { const t = checklistText(row); return t ? `<div class="orig">Checkliste: ${esc(t)}</div>` : ''; },
   letter(title, body, id) {
     body = String(body || '').replace(/MIttag/g, 'Mittag').replace(/veranllassen/g, 'veranlassen');
+    if (CUR && isTag(CUR.trip.d)) body = body.replace(/ ?Die Unterbringung Ihres Kindes erfolgt voraussichtlich [^\n]*?\./, '');
     return `<div class="lhead"><b>${title}</b><button class="btn sm" data-act="copy" data-src="${id}">${ICON.copy}Kopieren</button></div><div class="letter" id="${id}">${esc(body)}</div>`;
   },
 };
@@ -115,11 +116,13 @@ function updateLive() {
   $$('[data-livefn]').forEach(el => { const f = LIVE[el.dataset.livefn]; if (f) el.innerHTML = f(); });
 }
 const LIVE = {};
+const isTag = d => !!(d && !d.tagAus && d.art === 'Exkursion' && d.von && (!d.bis || d.bis === d.von));
+const VSTEPS = d => STEPS.filter(s => !(s.skip && s.skip(d)));
 const ACT = {};
 
 // ---------- Navigation ----------
 function go(stepId) { const st = STEPS.find(s => s.id === stepId); if (!st) return; VIEW = { phase: st.phase, step: st.id }; render(); window.scrollTo({ top: 0 }); }
-function openPhase(ph) { if (ph === 'cockpit') { VIEW = { phase: 'cockpit' }; render(); return; } const list = STEPS.filter(s => s.phase === +ph); const firstOpen = list.find(s => status(s) !== 'done') || list[0]; VIEW = { phase: +ph, step: firstOpen.id }; render(); window.scrollTo({ top: 0 }); }
+function openPhase(ph) { if (ph === 'cockpit') { VIEW = { phase: 'cockpit' }; render(); return; } const list = VSTEPS(CUR.trip.d).filter(s => s.phase === +ph); const firstOpen = list.find(s => status(s) !== 'done') || list[0]; VIEW = { phase: +ph, step: firstOpen.id }; render(); window.scrollTo({ top: 0 }); }
 function status(st) { try { return st.status ? st.status(CUR.trip.d) : ''; } catch (e) { return ''; } }
 
 function render() {
@@ -132,14 +135,15 @@ function render() {
   $('#tripTitle').textContent = tripName(CUR.trip);
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
-  let h = `<nav class="phases">${phases.map(([k, l]) => { const list = STEPS.filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
+  let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
     return `<button data-phase="${k}" class="${VIEW.phase === k ? 'active' : ''}">${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}${l}</button>`; }).join('')}</nav>`;
   if (VIEW.phase === 'cockpit') h += renderCockpit();
   else {
-    const list = STEPS.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
-    const all = STEPS.indexOf(st), prev = STEPS[all - 1], next = STEPS[all + 1];
+    if (isTag(d)) applyTagDefaults(d);
+    const VS_ = VSTEPS(d), list = VS_.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
+    const all = VS_.indexOf(st), prev = VS_[all - 1], next = VS_[all + 1];
     let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
-    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
+    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
       <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${st.intro}</p>` : ''}</div></div>
       ${body}
       <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
@@ -178,7 +182,7 @@ async function renderHome() {
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 }
-function progress(d) { return [1, 2, 3, 4].map(ph => { const list = STEPS.filter(s => s.phase === ph); if (!list.length) return 0; const saved = CUR; return list.filter(s => { try { return s.status && s.status(d) === 'done'; } catch (e) { return false; } }).length / list.length; }); }
+function progress(d) { return [1, 2, 3, 4].map(ph => { const list = VSTEPS(d).filter(s => s.phase === ph); if (!list.length) return 0; const saved = CUR; return list.filter(s => { try { return s.status && s.status(d) === 'done'; } catch (e) { return false; } }).length / list.length; }); }
 
 // ---------- Dateien öffnen ----------
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });

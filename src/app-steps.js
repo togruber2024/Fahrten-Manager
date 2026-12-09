@@ -89,6 +89,14 @@ ACT.exportRKR = el => { const d = P(), p = pers(el.dataset.id); exportExcel({ rk
 ACT.printErkl = () => printErklaerung();
 ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
 
+// ---------- Tagesexkursion: unnötige Angaben passend vorbelegen ----------
+function applyTagDefaults(d) {
+  let ch = false; const set = (k, v) => { if (!d[k]) { d[k] = v; ch = true; } };
+  set('rrv', 'nein'); set('raten', 'nein'); set('verpflegung', 'ohne'); set('fahrrad', 'nein'); set('schwimmen', 'nein'); set('land', 'Inland');
+  if (d.alternativ) { d.alternativ = ''; ch = true; }
+  if (ch) dirty();
+}
+
 // ---------- Schritte ----------
 const STEPS = [
 // ===== Phase 1: Planung =====
@@ -109,6 +117,7 @@ const STEPS = [
       UI.q('Wohin geht es?', 'Der Ort erscheint in allen Elternbriefen und im Antrag.', `<div class="row">${UI.f('Wort davor im Elternbrief', UI.sel('praep', L.praep, { empty: '–' }))}${UI.f('Ziel', UI.text('ziel', { ph: 'z. B. Hamburg', cls: 'w-m' }))}</div>
         <div class="orig">Im Brief steht dann: „… ${esc(d.art === 'Kennenlerntage' ? 'zu den Kennenlerntagen' : 'zur ' + (d.art || 'Klassenfahrt'))} ${esc(d.praep || 'nach')} ${esc(d.ziel || 'Ziel')}“</div>`) +
       UI.q('Wann?', 'Bei einer Tagesfahrt nur das erste Datum eintragen.', `<div class="row">${UI.f('am / vom', UI.date('von'))}${UI.f('bis', UI.date('bis', { min: d.von }))}<span class="muted small" style="padding-bottom:10px">${dauer ? dauer + (dauer === 1 ? ' Tag' : ' Tage') : ''}</span></div>` + (d.bis && d.von && d.bis < d.von ? UI.msg('bad', 'Das Ende liegt vor dem Beginn.') : '')) +
+      (d.art === 'Exkursion' && d.von && (!d.bis || d.bis === d.von) ? (isTag(d) ? UI.msg('ok', `<b>Tagesexkursion erkannt.</b> Der Assistent zeigt nur die nötigen Fragen und belegt den Rest passend vor (keine Raten, keine Versicherung, keine Übernachtung/Verpflegung, kein Elternbrief 2). <button class="btn sm" data-set="tagAus" data-val="1">Alle Fragen zeigen</button>`) : UI.msg('info', `Alle Fragen werden gezeigt. <button class="btn sm" data-set="tagAus" data-val="">Vereinfachten Ablauf für Tagesexkursionen nutzen</button>`)) : '') +
       UI.q('Inland oder Ausland?', 'Wichtig für Genehmigung, Tagegeld und Ausweispflicht.', UI.seg('land', L.land)) +
       UI.q('Welche Klassen/Kurse fahren mit?', 'So wie es oben im Kostenplan stehen soll, z. B. „10a, 10b“ oder „Jg. 12, EK1e28“.', UI.text('klassen', { ph: '10a, 10b' }));
   } },
@@ -169,19 +178,26 @@ const STEPS = [
       UI.todo('kpGenehmigt', 'Kostenplan ist genehmigt') + UI.orig([['B', 18]]);
   } },
 // ===== Phase 2: Anmeldung & Zahlungen =====
-{ id: 'det', phase: 2, title: 'Reisedetails', sub: 'Anbieter, Unterkunft, Verpflegung',
+{ id: 'det', phase: 2, title: 'Reisedetails', sub: d => isTag(d) ? 'Anbieter, Bus, Eintritte' : 'Anbieter, Unterkunft, Verpflegung',
   intro: 'Diese Angaben stehen später im 1. und 2. Elternbrief.',
-  status: d => d.orga && d.befoerderung && d.verpflegung && (d.orga === 'eigene Organisation' || d.anbieter) ? 'done' : '',
-  render: d => UI.q('Wie ist die Fahrt organisiert?', '', UI.seg('orga', L.orga)) +
+  status: d => d.orga && d.befoerderung && (d.verpflegung || isTag(d)) && (d.orga === 'eigene Organisation' || d.anbieter) ? 'done' : '',
+  render: d => isTag(d) ? UI.q('Wie ist die Exkursion organisiert?', '', UI.seg('orga', L.orga)) +
+    (d.orga && d.orga !== 'eigene Organisation' ? UI.q('Reiseunternehmen', 'Steht so im Elternbrief: „Wir haben … Angebote miteinander verglichen und uns für das Reiseunternehmen … entschieden“.', `<div class="row">${UI.f('Anzahl Angebote (als Wort)', UI.sel('angebote', ['zwei', 'drei', 'vier', 'fünf', 'sechs', ['ein', 'nur ein Angebot']], { empty: '–' }))}${UI.f('gewähltes Reiseunternehmen', UI.text('anbieter', { cls: 'w-l' }))}</div>`) : '') +
+    UI.q('Womit fahrt ihr?', '', UI.chips('befoerderung', L.befoerderung)) +
+    UI.q('Was ist im Preis enthalten?', 'Erscheint im Elternbrief unter „enthalten“ bzw. „nicht enthalten“.', `<div class="row">${UI.f('Eintritte', UI.seg('eintrittLeistung', ['ja', 'teilweise', 'nein', 'nicht geplant']))}${UI.f('Führung', UI.seg('stadtfuehrung', ['ja', 'nein', 'nicht geplant']))}</div>`)
+  : UI.q('Wie ist die Fahrt organisiert?', '', UI.seg('orga', L.orga)) +
     (d.orga && d.orga !== 'eigene Organisation' ? UI.q('Reiseunternehmen', 'Steht so im Elternbrief: „Wir haben … Angebote miteinander verglichen und uns für das Reiseunternehmen … entschieden“.', `<div class="row">${UI.f('Anzahl Angebote (als Wort)', UI.sel('angebote', ['zwei', 'drei', 'vier', 'fünf', 'sechs', ['ein', 'nur ein Angebot']], { empty: '–' }))}${UI.f('gewähltes Reiseunternehmen', UI.text('anbieter', { cls: 'w-l' }))}</div>`) : '') +
     UI.q('Hauptbeförderungsmittel', '', UI.chips('befoerderung', L.befoerderung)) +
     UI.q('Unterkunft', '', `<div class="row">${UI.f('Art', UI.sel('unterkunftArt', L.unterkunft))}${UI.f('Name', UI.text('unterkunftName', { cls: 'w-m' }))}${UI.f('ggf. Stadtteil', UI.text('stadtteil', { cls: 'w-m' }))}</div><div class="orig">Im Brief: „Die Unterbringung erfolgt voraussichtlich ${esc(VS('Angaben', 'B68'))}.“</div>`) +
     UI.q('Verpflegung', '', UI.chips('verpflegung', L.verpflegung) + (d.verpflegung && d.verpflegung !== 'ohne' ? `<div class="row" style="margin-top:10px">${UI.f('Erste Mahlzeit am Anreisetag', UI.sel('ersteMahlzeit', L.mahlzeit))}${UI.f('Letzte Mahlzeit am Abreisetag', UI.sel('letzteMahlzeit', L.mahlzeit))}</div>` : '')) +
     UI.q('Was ist im Preis enthalten?', 'Erscheint im Elternbrief unter „enthalten“ bzw. „nicht enthalten“.', `<div class="row">${UI.f('Bettwäsche', UI.seg('bettwaesche', ['ja', 'nein']))}${UI.f('Handtücher', UI.seg('handtuecher', ['ja', 'nein']))}${UI.f('Stadtführung', UI.seg('stadtfuehrung', ['ja', 'nein', 'nicht geplant']))}${UI.f('Eintritte', UI.seg('eintrittLeistung', ['ja', 'teilweise', 'nein', 'nicht geplant']))}</div>`) +
     UI.excel([['Angaben', 'E26'], ['Angaben', 'E30'], ['Angaben', 'B30'], ['Angaben', 'B34']]) },
-{ id: 'zah', phase: 2, title: 'Zahlungsweise', sub: 'Versicherung, Raten, Fristen',
+{ id: 'zah', phase: 2, title: 'Zahlungsweise', sub: d => isTag(d) ? 'Zahlungsziel' : 'Versicherung, Raten, Fristen',
   status: d => d.rrv && d.raten && d.ziel1 && (d.raten === 'nein' || (d.ziel2 && d.alternativ)) && !weekend(d.ziel1) && !weekend(d.ziel2) ? 'done' : '',
   render: d => {
+    if (isTag(d)) return UI.msg('info', `Bei einer Tagesexkursion wird der Beitrag von <b>${eur(d.beitrag)}</b> auf einmal überwiesen – ohne Raten und ohne Reiserücktrittsversicherung.`) +
+      UI.q('Bis wann soll der Beitrag überwiesen werden?', 'Etwa 14 Tage nach dem Versand des Elternbriefs, nicht an einem Wochenende.', `<div class="row">${UI.date('ziel1')}${!d.ziel1 ? `<button class="btn sm" data-set="ziel1" data-val="${(() => { let x = addDays(todayIso(), 28); while (weekend(x)) x = addDays(x, 1); return x; })()}">in 4 Wochen</button>` : ''}</div>`) +
+      UI.excel([['Angaben', 'G17']].filter(() => d.ziel1));
     const rrvPlan = d.ausgaben.some(x => x.art === 'RRV');
     let h = UI.q('Schließt die Schule eine Reiserücktrittsversicherung (RRV) ab?', rrvPlan ? 'Im Kostenplan ist eine RRV eingetragen.' : 'Falls ja: im Kostenplan eine Ausgabe der Art „RRV“ (pro Person) eintragen.', UI.yn('rrv')) +
       UI.excel([['Angaben', 'G7']]);
@@ -276,7 +292,7 @@ const STEPS = [
     h += UI.todo('zahl1', 'Zahlungseingänge der 1. Rate kontrolliert') + UI.orig([['B', 38]]) + UI.todo('zahl2', 'Zahlungseingänge vollständig kontrolliert, Restzahlung an Reiseunternehmen angewiesen') + UI.orig([['B', 44, 46]]);
     return h;
   } },
-{ id: 'eb2', phase: 2, title: 'Elternbrief 2', sub: 'ca. 2 Wochen vorher',
+{ id: 'eb2', phase: 2, title: 'Elternbrief 2', sub: 'ca. 2 Wochen vorher', skip: d => isTag(d),
   status: d => d.done.eb2 ? 'done' : '',
   render: d => UI.msg('info', 'Etwa zwei Wochen vor der 2. Rate bzw. vor der Fahrt verschicken. Die Reiseleistungen im Text unbedingt prüfen und ergänzen.') +
     UI.letter('Titel', VS('Elternbrief2', 'B3'), 'l2t') + UI.letter('Text', VS('Elternbrief2', 'B5').replace(/:Kostenplan!E6\n/, ':\n'), 'l2b') +
@@ -405,7 +421,7 @@ LIVE.abrRes = () => { const r = V('Abrechnung', 'H43'); if (!isNum(r)) return ''
 
 // ---------- Übersicht ----------
 function renderCockpit() {
-  const d = P(), next = STEPS.find(s => status(s) !== 'done');
+  const d = P(), next = VSTEPS(d).find(s => status(s) !== 'done');
   const k = V('Kostenplan', 'H42'), r = V('Kostenplan', 'H43'), n = V('Kostenplan', 'H9');
   const zahl = d.schueler.length ? d.schueler.filter((x, i) => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung' && VS('TN-Verw', 'N' + (19 + i)) === 'ok').length : null;
   let h = `<div class="grid g2" style="margin-bottom:24px">`;
@@ -419,7 +435,7 @@ function renderCockpit() {
     <div class="card kpi"><div class="l">Reisekosten pro Person</div><div class="v">${eur(k)}</div><div class="d">Beitrag ${eur(d.beitrag)}</div></div>
     <div class="card kpi"><div class="l">${isNum(r) && r < 0 ? 'Fehlbetrag' : 'Puffer'} pro Person</div><div class="v ${isNum(r) && r < 0 ? 'bad' : ''}">${has(d.beitrag) ? eur(r) : '–'}</div><div class="d">empfohlen 5–15 €</div></div>
     <div class="card kpi"><div class="l">Zahlungen vollständig</div><div class="v">${zahl == null ? '–' : zahl + ' / ' + d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length}</div><div class="d">${d.raten === 'ja' ? 'in zwei Raten' : 'Gesamtbetrag'}</div></div></div>`;
-  h += `<div class="grid g4" style="gap:16px">${[1, 2, 3, 4].map(ph => { const list = STEPS.filter(s => s.phase === ph);
+  h += `<div class="grid g4" style="gap:16px">${[1, 2, 3, 4].map(ph => { const list = VSTEPS(d).filter(s => s.phase === ph);
     return `<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][ph]}</h2><span class="muted small">${list.filter(s => status(s) === 'done').length}/${list.length}</span></div>
       <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(s.title)}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
   const warn = [];

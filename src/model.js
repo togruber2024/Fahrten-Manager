@@ -31,7 +31,7 @@ const MODEL = (() => {
       abrKopf: null, abrSusM: null, abrSusW: null, abrLkM: null, abrLkW: null, abrEinnahmen: null, abrAusgaben: null, abrEintritte: '', kontostand: null,
       frist3: '', mittel: null, lkVollRueck: null, zahlungszielLk: '',
       rkrPerson: '', genehmigtAm: '', grenzeHinOrt: '', grenzeRueckOrt: '', grenzeHinZeit: '', grenzeRueckZeit: '', zuschussVon: '', altBerechnung: 'nein', verzicht: false, rkrOrtDatum: '',
-      done: {}, notizen: '',
+      done: {}, notizen: '', tagAus: '',
     };
   }
 
