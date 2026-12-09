@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Fahrt umbenennen', 'Stift neben dem Fahrtnamen in der Übersicht: eigener Name für die App; „Automatisch“ bildet ihn wieder aus Art, Ziel und Jahr.', 'Übersicht · Fahrt', '0.12'],
       ['Schülerlisten wie im Classroom-Manager', 'Die Klassen- und Kurslisten der Schule als PDF einlesen – mehrere Klassen auf einmal ankreuzen, Geschlecht aus der Liste (bei Kurslisten als Vorschlag aus dem Vornamen). Auch Excel-Listen und eingefügter Text gehen.', 'Anmeldung · Teilnehmerliste', '0.11'],
       ['Backup als HTML-Datei', 'Das Backup ist jetzt eine HTML-Datei wie im Classroom-Manager: Doppelklick zeigt im Browser alle Fahrten mit Beiträgen, Eingängen und Teilnehmerlisten; die Vorschau im Finder zeigt eine kurze Übersicht. Zum Wiederherstellen „Backup → Öffnen …“.', 'Backup oben rechts', '0.10'],
       ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
@@ -67,6 +68,7 @@ const HELP = (() => {
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
       ['Nach Updates suchen', 'Zeigt die installierte Version und lädt eine neuere auf Wunsch sofort.', 'App-Symbol → unten'],
       ['Update-Hinweis', 'Bei einer neuen Version erscheint oben „Neue Version verfügbar“. Ungefragt wird nie neu geladen.', 'oben unter der Kopfzeile'],
+      ['Fahrt umbenennen', 'Eigener Name für die Fahrt – die Excel-Datei behält ihren Namen.', 'Übersicht → Stift neben dem Namen'],
       ['Meine Fahrten', 'Zurück zur Liste aller Fahrten.', 'Kopfzeile → „Meine Fahrten“ oder App-Name'],
       ['Backup', 'Alle Fahrten in einer Datei sichern und auf einem anderen Gerät öffnen.', 'Backup oben rechts'],
       ['Briefe kopieren', 'Kopiert Titel oder Text in die Zwischenablage – fertig zum Einfügen in IServ.', 'Elternbrief → „Kopieren“'],

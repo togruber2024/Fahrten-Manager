@@ -722,7 +722,7 @@ const MODEL = (() => {
       abrKopf: null, abrSusM: null, abrSusW: null, abrLkM: null, abrLkW: null, abrEinnahmen: null, abrAusgaben: null, abrEintritte: '', kontostand: null,
       frist3: '', mittel: null, lkVollRueck: null, zahlungszielLk: '',
       rkrPerson: '', genehmigtAm: '', grenzeHinOrt: '', grenzeRueckOrt: '', grenzeHinZeit: '', grenzeRueckZeit: '', zuschussVon: '', altBerechnung: 'nein', verzicht: false, rkrOrtDatum: '',
-      done: {}, notizen: '', tagAus: '', lkZahlen: '',
+      done: {}, notizen: '', tagAus: '', lkZahlen: '', titel: '',
     };
   }
 
@@ -952,7 +952,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 11; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 12; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1000,7 +1000,7 @@ function dirty() { CALC = null; if (!CUR) return; CUR.trip.updated = Date.now();
 function saveTrip() { if (CUR) return DB.put('trips', CUR.trip.id, CUR.trip).catch(e => toast('Speichern nicht möglich: ' + e.message)); }
 
 function tripName(t) {
-  const d = t.d; if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
+  const d = t.d; if (d.titel && d.titel.trim()) return d.titel.trim(); if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
   return [d.art, d.ziel].filter(Boolean).join(' ') + (d.von ? ' ' + d.von.slice(0, 4) : '');
 }
 
@@ -1073,6 +1073,14 @@ const isTag = d => !!(d && !d.tagAus && d.art === 'Exkursion' && d.von && (!d.bi
 const stTitle = s => typeof s.title === 'function' ? s.title(CUR ? CUR.trip.d : MODEL.blank()) : s.title;
 const VSTEPS = d => STEPS.filter(s => !(s.skip && s.skip(d)));
 const ACT = {};
+ACT.rename = () => { const d = CUR.trip.d, auto = (() => { const x = d.titel; d.titel = ''; const n = tripName(CUR.trip); d.titel = x; return n; })();
+  dialog(`<h2>Fahrt umbenennen</h2><p class="muted small just">Der Name gilt nur in der App (Übersicht, „Meine Fahrten“, Backup). Die Excel-Datei behält ihren Dateinamen.</p>
+    <input type="text" id="rnIn" class="w-l" style="width:100%" value="${esc(d.titel || auto)}" placeholder="${esc(auto)}">
+    <div class="flex" style="justify-content:space-between;margin-top:16px"><button class="btn" id="rnAuto" title="Name wieder aus Art, Ziel und Jahr bilden">Automatisch: ${esc(auto)}</button><span class="flex"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="rnOk">Speichern</button></span></div>`);
+  const inp = $('#rnIn'); inp.focus(); inp.select();
+  const save = v => { d.titel = v === auto ? '' : v; $('#dlg').close(); dirty(); render(); };
+  $('#rnOk').onclick = () => save(inp.value.trim()); $('#rnAuto').onclick = () => save('');
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(inp.value.trim()); } }); };
 
 // ---------- Navigation ----------
 function go(stepId) { const st = STEPS.find(s => s.id === stepId); if (!st) return; VIEW = { phase: st.phase, step: st.id }; render(); window.scrollTo({ top: 0 }); }
@@ -1702,7 +1710,7 @@ function renderCockpit() {
   let h = `<div class="grid g2" style="margin-bottom:24px">`;
   h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(stTitle(next))}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(typeof next.sub === 'function' ? next.sub(d) : (next.sub || ''))}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
     : `<div class="card next"><h2>Alles erledigt</h2><p class="muted">Alle Schritte sind abgehakt.</p></div>`;
-  h += `<div class="card"><div class="muted small">Fahrt</div><h2 style="margin:4px 0">${esc(tripName(CUR.trip))}</h2><p class="muted small">${d.von ? fmtDate(d.von) + (d.bis && d.bis !== d.von ? ' – ' + fmtDate(d.bis) : '') : 'Datum offen'}${d.klassen ? ' · ' + esc(d.klassen) : ''}${MODEL.verantwortlich(d) ? ' · ' + esc(fullName(MODEL.verantwortlich(d))) : ''}</p>
+  h += `<div class="card"><div class="muted small">Fahrt</div><div class="flex" style="flex-wrap:nowrap;gap:6px"><h2 style="margin:4px 0">${esc(tripName(CUR.trip))}</h2><button class="x" data-act="rename" title="Umbenennen" aria-label="Fahrt umbenennen" style="font-size:0;padding:6px"><svg class="hi" style="width:17px;height:17px" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button></div><p class="muted small">${d.von ? fmtDate(d.von) + (d.bis && d.bis !== d.von ? ' – ' + fmtDate(d.bis) : '') : 'Datum offen'}${d.klassen ? ' · ' + esc(d.klassen) : ''}${MODEL.verantwortlich(d) ? ' · ' + esc(fullName(MODEL.verantwortlich(d))) : ''}</p>
     <div class="flex"><button class="btn sm" data-act="export">${ICON.down}Excel speichern</button><button class="btn sm" data-act="backup">Sicherung (.fahrt)</button><button class="btn sm" data-act="reimport">${ICON.up}Excel-Datei neu einlesen</button></div>
     <p class="muted tiny" style="margin:8px 0 0">Datei: ${esc(CUR.trip.fileName || '–')}${d.done.lastExport ? ' · zuletzt gespeichert ' + fmtDate(d.done.lastExport) : ' · noch nicht gespeichert'}</p></div></div>`;
   h += `<div class="grid g4" style="margin-bottom:24px;gap:16px">
@@ -1753,6 +1761,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Fahrt umbenennen', 'Stift neben dem Fahrtnamen in der Übersicht: eigener Name für die App; „Automatisch“ bildet ihn wieder aus Art, Ziel und Jahr.', 'Übersicht · Fahrt', '0.12'],
       ['Schülerlisten wie im Classroom-Manager', 'Die Klassen- und Kurslisten der Schule als PDF einlesen – mehrere Klassen auf einmal ankreuzen, Geschlecht aus der Liste (bei Kurslisten als Vorschlag aus dem Vornamen). Auch Excel-Listen und eingefügter Text gehen.', 'Anmeldung · Teilnehmerliste', '0.11'],
       ['Backup als HTML-Datei', 'Das Backup ist jetzt eine HTML-Datei wie im Classroom-Manager: Doppelklick zeigt im Browser alle Fahrten mit Beiträgen, Eingängen und Teilnehmerlisten; die Vorschau im Finder zeigt eine kurze Übersicht. Zum Wiederherstellen „Backup → Öffnen …“.', 'Backup oben rechts', '0.10'],
       ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
@@ -1817,6 +1826,7 @@ const HELP = (() => {
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
       ['Nach Updates suchen', 'Zeigt die installierte Version und lädt eine neuere auf Wunsch sofort.', 'App-Symbol → unten'],
       ['Update-Hinweis', 'Bei einer neuen Version erscheint oben „Neue Version verfügbar“. Ungefragt wird nie neu geladen.', 'oben unter der Kopfzeile'],
+      ['Fahrt umbenennen', 'Eigener Name für die Fahrt – die Excel-Datei behält ihren Namen.', 'Übersicht → Stift neben dem Namen'],
       ['Meine Fahrten', 'Zurück zur Liste aller Fahrten.', 'Kopfzeile → „Meine Fahrten“ oder App-Name'],
       ['Backup', 'Alle Fahrten in einer Datei sichern und auf einem anderen Gerät öffnen.', 'Backup oben rechts'],
       ['Briefe kopieren', 'Kopiert Titel oder Text in die Zwischenablage – fertig zum Einfügen in IServ.', 'Elternbrief → „Kopieren“'],

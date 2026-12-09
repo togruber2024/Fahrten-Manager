@@ -47,7 +47,7 @@ function dirty() { CALC = null; if (!CUR) return; CUR.trip.updated = Date.now();
 function saveTrip() { if (CUR) return DB.put('trips', CUR.trip.id, CUR.trip).catch(e => toast('Speichern nicht möglich: ' + e.message)); }
 
 function tripName(t) {
-  const d = t.d; if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
+  const d = t.d; if (d.titel && d.titel.trim()) return d.titel.trim(); if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
   return [d.art, d.ziel].filter(Boolean).join(' ') + (d.von ? ' ' + d.von.slice(0, 4) : '');
 }
 
@@ -120,6 +120,14 @@ const isTag = d => !!(d && !d.tagAus && d.art === 'Exkursion' && d.von && (!d.bi
 const stTitle = s => typeof s.title === 'function' ? s.title(CUR ? CUR.trip.d : MODEL.blank()) : s.title;
 const VSTEPS = d => STEPS.filter(s => !(s.skip && s.skip(d)));
 const ACT = {};
+ACT.rename = () => { const d = CUR.trip.d, auto = (() => { const x = d.titel; d.titel = ''; const n = tripName(CUR.trip); d.titel = x; return n; })();
+  dialog(`<h2>Fahrt umbenennen</h2><p class="muted small just">Der Name gilt nur in der App (Übersicht, „Meine Fahrten“, Backup). Die Excel-Datei behält ihren Dateinamen.</p>
+    <input type="text" id="rnIn" class="w-l" style="width:100%" value="${esc(d.titel || auto)}" placeholder="${esc(auto)}">
+    <div class="flex" style="justify-content:space-between;margin-top:16px"><button class="btn" id="rnAuto" title="Name wieder aus Art, Ziel und Jahr bilden">Automatisch: ${esc(auto)}</button><span class="flex"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="rnOk">Speichern</button></span></div>`);
+  const inp = $('#rnIn'); inp.focus(); inp.select();
+  const save = v => { d.titel = v === auto ? '' : v; $('#dlg').close(); dirty(); render(); };
+  $('#rnOk').onclick = () => save(inp.value.trim()); $('#rnAuto').onclick = () => save('');
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(inp.value.trim()); } }); };
 
 // ---------- Navigation ----------
 function go(stepId) { const st = STEPS.find(s => s.id === stepId); if (!st) return; VIEW = { phase: st.phase, step: st.id }; render(); window.scrollTo({ top: 0 }); }
