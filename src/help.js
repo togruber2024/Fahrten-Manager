@@ -1,0 +1,110 @@
+// ---------- Hilfe (Aufbau wie im Classroom-Manager: Kapitel links, Suche oben, Karten für „Neu“ und „Gut zu wissen“) ----------
+const HELP = (() => {
+  // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
+  const C = [
+    { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Hilfe wie im Classroom-Manager', 'Kapitel links, Suche oben, „Neu“ und „Gut zu wissen“ als Karten. Die Hilfe öffnet passend zur gerade geöffneten Phase.', '? oben rechts', '0.08'],
+      ['Tagesexkursion sichtbar', 'Neben dem Fahrtnamen steht ein grünes Schild „Tagesexkursion“, wenn der vereinfachte Ablauf aktiv ist.', 'Kopfzeile', '0.07'],
+      ['Lehrkräfte fahren kostenlos mit', 'Neue Frage im Schritt „Teilnahmebeitrag“: Bei „Nein“ zählen die Lehrkräfte bei den Kosten nicht mit und verzichten auf die Reisekostenvergütung. Bei Tagesexkursionen vorausgewählt.', 'Planung · Teilnahmebeitrag', '0.06'],
+      ['Design und Updates wie im Classroom-Manager', 'Kopfzeile, Segment-Reiter, Farbgestaltung (App-Symbol antippen) und der Update-Hinweis „Neue Version verfügbar“.', 'ganze App', '0.05'],
+      ['Tagesexkursion', 'Bei einer Exkursion mit nur einem Datum zeigt der Assistent nur die nötigen Fragen: keine Raten, keine Versicherung, keine Unterkunft, kein Elternbrief 2.', 'Planung · Eckdaten', '0.03'],
+      ['Storno und Spende getrennt', 'Für abgemeldete Schüler wird keine Rückzahlung oder Spende mehr eingetragen; bei unvollständiger Zahlung gibt es einen Hinweis.', 'Abrechnung · Rückmeldungen', '0.02'],
+      ['Erste Version', 'Fahrten-Manager aus dem Schulfahrtentool: Assistent in vier Phasen, Rechnen mit den Formeln der Datei, Elternbriefe zum Kopieren, Export genau dieser Excel-Datei.', '', '0.01']] },
+    { id: 'start', title: 'Erste Schritte', items: [
+      ['Was macht die App?', 'Sie führt Schritt für Schritt durch eine Schulfahrt – von der Planung bis zur Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule (Schulfahrtentool) aus. Statt 16 Tabellenblättern gibt es verständliche Fragen in der richtigen Reihenfolge.'],
+      ['Fahrt anlegen', 'Unter „Meine Fahrten“ die Planungsdatei aus dem Fahrtenordner auf das Feld „Planungsdatei öffnen“ ziehen oder antippen. Auch eine schon (teilweise) ausgefüllte Datei kann geöffnet werden – alles, was drinsteht, wird übernommen.'],
+      ['Vorlage merken', 'Wird eine leere Planungsdatei geöffnet, merkt sich die App sie als Vorlage. Danach lassen sich neue Fahrten auch ohne Datei anlegen („Neue Fahrt anlegen“).'],
+      ['Übersicht', 'Zeigt, was als Nächstes zu tun ist, die wichtigsten Zahlen (Teilnehmende, Kosten pro Person, Puffer, Zahlungen) und den Stand der vier Phasen.'],
+      ['Schritte und Häkchen', 'Links stehen die Schritte der Phase. Ein grüner Haken heißt: alles Nötige ist ausgefüllt oder als erledigt abgehakt; orange heißt: angefangen. Unter den Häkchen steht der passende Text aus der Checkliste der Datei.'],
+      ['Excel speichern', 'Oben rechts. Liefert genau die geöffnete Datei zurück – ausgefüllt. Diese Datei im Fahrtenordner ablegen (die alte ersetzen).']] },
+    { id: 'planung', title: 'Planung', items: [
+      ['Eckdaten', 'Art, Ziel, Datum, Inland/Ausland und Klassen. Das Wort vor dem Ziel („nach“, „zur“ …) bestimmt, wie der Ort im Elternbrief erscheint.'],
+      ['Begleitung', 'Personen mit Anrede, Vor- und Nachname und Kürzel anlegen und den Klassen zuordnen. Die erste Person der ersten Zeile ist die verantwortliche Lehrkraft. Nur zugeordnete Personen erscheinen im Antrag und in den Briefen.'],
+      ['Kosten eintragen', 'Jede Ausgabe entweder als Betrag für die Gruppe oder als Betrag pro Schüler/in bzw. pro Lehrkraft. Die Art (Fk, Ü, Nk, RRV, Pauschalen) ist für die Reisekostenrechnung der Lehrkräfte wichtig; „Welche Art passt?“ erklärt sie.'],
+      ['Zuschüsse', 'Zuschüsse von Schulträger, Gemeinde oder Förderverein bei den Einnahmen eintragen und „Zuschuss Dritter: ja“ wählen – z. B. wenn der Schulträger den Bus bezahlt.'],
+      ['Teilnahmebeitrag', 'Die Datei teilt die Ausgaben (minus Zuschüsse) durch alle Teilnehmenden. Der Beitrag sollte 5 bis 15 € darüber liegen. Ein Fehlbetrag wird rot angezeigt.'],
+      ['Lehrkräfte zahlen?', 'Regelfall: Ja, mit Zahlungsaussetzung – verrechnet über die Reisekostenrechnung. „Nein, kostenlos“: Die Lehrkräfte zählen bei den Kosten nicht mit und verzichten auf die Reisekostenvergütung. Bei Tagesfahrten mit kleinen Beträgen sinnvoll, bei Klassenfahrten nicht.'],
+      ['Kostenplan einreichen', 'Excel speichern, mit allen Belegen im Fahrtenordner ablegen und per Mail zur Genehmigung schicken. Danach „Kostenplan ist genehmigt“ abhaken.']] },
+    { id: 'anmeldung', title: 'Anmeldung & Zahlungen', items: [
+      ['Reisedetails', 'Reiseunternehmen, Beförderung, Unterkunft, Verpflegung und enthaltene Leistungen. Daraus entstehen die Listen „enthalten“ und „nicht enthalten“ im Elternbrief.'],
+      ['Zahlungsweise', 'Versicherung, Raten und Zahlungsziele. Die Datei schlägt die 1. Rate vor (mit Versicherung 40 %, sonst 60 %, auf 10 € aufgerundet). Zahlungsziele dürfen nicht auf ein Wochenende fallen.'],
+      ['Elternbrief 1', 'Titel und Text mit „Kopieren“ übernehmen und in das IServ-Elternbriefmodul einfügen. Text prüfen, unter „Weitere Absender“ das Sekretariat eintragen, Rückmeldung „Zustimmen / Ablehnen“ wählen.'],
+      ['Einverständniserklärung', '„Einverständniserklärung drucken“ erzeugt die zwei Seiten zum Austeilen – beidseitig drucken (lange Kante).'],
+      ['Teilnehmerliste', '„Liste einfügen“: Namen aus Excel oder einer PDF-Liste einfügen (eine Zeile pro Person, z. B. „Nachname, Vorname“). Klasse und Geschlecht werden erkannt, wenn sie in der Zeile stehen; das Geschlecht lässt sich auch per m/w/d antippen.'],
+      ['Genehmigung & Dienstreise', 'Uhrzeiten und Unterrichtsstunden für den Antrag „GenehmigungDR“. Den Antrag aus der gespeicherten Excel-Datei drucken.'],
+      ['Zahlungseingänge', 'Eingänge laut Kontoauszug eintragen. Der Betrag-Knopf neben dem Feld trägt die fällige Rate mit einem Tipp ein. Der Status zeigt „ok“, „zu wenig“ oder „zu viel“.'],
+      ['Abmeldungen', '„Erstattung“: kommt so früh, dass keine Kosten entstehen. „Storno“: Es fallen Kosten an (abzüglich Versicherung und weiterer Kosten). Vorher mit der Fahrtenkoordination sprechen.']] },
+    { id: 'abrechnung', title: 'Abrechnung', items: [
+      ['Vor der Abrechnung', 'Rücksprache mit der Fahrtenkoordination halten und den Kontostand des Fahrtenkontos eintragen.'],
+      ['Tatsächliche Kosten', '„Werte aus dem Kostenplan übernehmen“ und an die Rechnungen anpassen. Die App zeigt sofort Kosten pro Person und Rest- oder Fehlbetrag.'],
+      ['Elternbrief 3', 'Je nach Ergebnis Rückzahlung/Spende oder Nachzahlung. Rückmeldefrist setzen, Text kopieren und über IServ verschicken.'],
+      ['Rückmeldungen', 'Für jedes Kind Rückzahlung, Spende oder Teil-Spende festhalten. „Alle ohne Antwort: Spende“ und „BuT-Kinder: Rückzahlung“ helfen bei vielen Einträgen.'],
+      ['Reisekosten (RKR)', 'Persönliche Angaben je Lehrkraft eintragen und für jede Lehrkraft eine eigene RKR-Datei speichern. Abgabe spätestens drei Monate nach der Fahrt (bei Zahlungsaussetzung).'],
+      ['Abschluss', 'Erstattung der Landesschulbehörde je Lehrkraft eintragen; die App erzeugt die Mailtexte zur Verrechnung.']] },
+    { id: 'tag', title: 'Tagesexkursion', items: [
+      ['Wann gilt sie?', 'Wenn die Art „Exkursion“ ist und nur ein Datum eingetragen ist. Neben dem Fahrtnamen steht dann „Tagesexkursion“.'],
+      ['Was ändert sich?', 'Keine Raten, keine Reiserücktrittsversicherung, Verpflegung „ohne“, keine Unterkunft, kein Elternbrief 2; die Lehrkräfte fahren standardmäßig kostenlos mit. Bei der Zahlungsweise bleibt nur das Zahlungsziel.'],
+      ['Ausschalten', 'Unter „Eckdaten“ auf „Alle Fragen zeigen“ tippen.']] },
+    { id: 'excel', title: 'Excel-Datei', items: [
+      ['Was wird gespeichert?', 'Nur die Eingabezellen (die grünen Felder) der Originaldatei. Formeln, Blattschutz, Auswahllisten, Farben und Druckbereiche bleiben unverändert.'],
+      ['Neu berechnen', 'Excel rechnet beim Öffnen alles neu. Die Vorschau im Finder oder auf dem iPad kann noch alte Zwischenwerte zeigen.'],
+      ['Gleiche Ergebnisse wie Excel', 'Die App rechnet mit den Formeln aus der Datei selbst. Kosten, Raten, Briefe und Hinweise entsprechen deshalb genau Excel.'],
+      ['In Excel geändert?', 'In der Übersicht „Excel-Datei neu einlesen“ wählen – die Angaben der App werden durch die der Datei ersetzt, die Häkchen bleiben.'],
+      ['Hinweise aus der Excel-Datei', 'Die roten Meldungen der Datei (z. B. „1. Rate am Wochenende“) erscheinen beim passenden Schritt und in der Übersicht.']] },
+    { id: 'daten', title: 'Daten & Geräte', items: [
+      ['Wo liegen die Daten?', 'Nur auf diesem Gerät im Browser. Nichts wird ins Internet geschickt.'],
+      ['Mehrere Fahrten', 'Jede geöffnete Datei wird eine eigene Fahrt unter „Meine Fahrten“ – mit eigener Excel-Datei und eigenem Fortschritt.'],
+      ['Gerät wechseln', 'Entweder „Excel speichern“ und am anderen Gerät öffnen (Häkchen gehen verloren) oder in der Übersicht „Sicherung (.fahrt)“ – damit kommt alles mit.'],
+      ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
+    { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
+      ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
+      ['Nach Updates suchen', 'Zeigt die installierte Version und lädt eine neuere auf Wunsch sofort.', 'App-Symbol → unten'],
+      ['Update-Hinweis', 'Bei einer neuen Version erscheint oben „Neue Version verfügbar“. Ungefragt wird nie neu geladen.', 'oben unter der Kopfzeile'],
+      ['Meine Fahrten', 'Zurück zur Liste aller Fahrten.', 'Kopfzeile → „Meine Fahrten“ oder App-Name'],
+      ['Briefe kopieren', 'Kopiert Titel oder Text in die Zwischenablage – fertig zum Einfügen in IServ.', 'Elternbrief → „Kopieren“'],
+      ['Vorschlag übernehmen', 'Beim Teilnahmebeitrag schlägt die App einen Betrag mit Puffer vor.', 'Planung → Teilnahmebeitrag'],
+      ['Fahrt löschen', 'Entfernt die Fahrt nur aus der App; die Excel-Datei im Fahrtenordner bleibt.', 'Meine Fahrten → Papierkorb'],
+      ['Über den Fahrten-Manager', 'Erfunden von Torsten Gruber – für Kolleginnen und Kollegen, die das Schulfahrtentool einfacher ausfüllen möchten. Alle Daten bleiben auf dem Gerät.', '']] },
+  ];
+  const dlg = document.createElement('dialog'); dlg.className = 'fm-help'; dlg.setAttribute('aria-label', 'Hilfe');
+  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
+  document.body.append(dlg);
+  const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
+  const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
+  const SEEN = 'fahrten-help-news-seen';
+  const newest = () => Math.max(0, ...C[0].items.map(it => vnum(it[3])));
+  const unseen = () => newest() > (+lsGet(SEEN) || 0);
+  let active = 'start';
+  function renderNav() { nav.innerHTML = C.map(ch => `<button type="button" data-ch="${ch.id}"${ch.news && unseen() ? ' class="help-nav-new"' : ''} aria-current="${ch.id === active && !search.value.trim()}">${esc(ch.title)}</button>`).join(''); }
+  function renderChapter(id) {
+    active = id; const ch = C.find(c => c.id === id) || C[1];
+    if (ch.news && unseen()) lsSet(SEEN, String(newest()));
+    content.innerHTML = ch.cards ? `<h3>${esc(ch.title)}</h3><p class="help-cards-sub">${ch.news ? 'Die neuesten Funktionen – die neueste steht oben.' : 'Kleine Helfer, die man leicht übersieht – mit dem Weg dorthin.'}</p><div class="help-cards">` +
+      ch.items.slice(0, ch.news ? 10 : undefined).map(([h, t, w, n]) => `<div class="help-card"><h4>${n && ch.news ? `<span class="help-new">v${esc(n)}</span> ` : ''}${esc(h)}</h4><p>${esc(t)}</p>${w ? `<span class="help-where">${esc(w)}</span>` : ''}</div>`).join('') + '</div>'
+      : `<h3>${esc(ch.title)}</h3>` + ch.items.map(([h, t]) => `<section><h4>${esc(h)}</h4><p>${esc(t)}</p></section>`).join('');
+    content.scrollTop = 0; renderNav();
+  }
+  function renderSearch(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), hits = [];
+    for (const ch of C) for (const [h, t] of ch.items) { const hay = (h + ' ' + t).toLowerCase(); if (words.every(w => hay.includes(w))) hits.push([ch.title, h, t]); }
+    const mark = s => { let o = esc(s); for (const w of words) o = o.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>'); return o; };
+    content.innerHTML = `<h3>Suche: „${esc(q)}“</h3>` + (hits.length ? hits.map(([c, h, t]) => `<section><div class="help-chapter-tag">${esc(c)}</div><h4>${mark(h)}</h4><p>${mark(t)}</p></section>`).join('') : '<p class="help-empty">Nichts gefunden. Versuche ein anderes Wort.</p>');
+    renderNav();
+  }
+  nav.onclick = e => { const b = e.target.closest('[data-ch]'); if (!b) return; search.value = ''; renderChapter(b.dataset.ch); };
+  search.oninput = () => { const q = search.value.trim(); q ? renderSearch(q) : renderChapter(active); };
+  dlg.querySelector('.help-x').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
+  function open(chapter) {
+    dlg.querySelector('.help-version').textContent = 'Version ' + verLabel(VERSION_FALLBACK); search.value = '';
+    let first = !lsGet('fahrten-help-seen'); lsSet('fahrten-help-seen', '1');
+    const ph = VIEW && VIEW.phase;
+    renderChapter(typeof chapter === 'string' ? chapter : first ? 'start' : ph === 1 ? 'planung' : ph === 2 ? 'anmeldung' : ph === 4 ? 'abrechnung' : 'start');
+    dlg.showModal(); content.focus();
+  }
+  return { open };
+})();
+$('#helpBtn').onclick = () => HELP.open();
+$('#appVer').style.cursor = 'pointer'; $('#appVer').title = 'Was ist neu?';
+$('#appVer').addEventListener('click', e => { e.stopPropagation(); HELP.open('neu'); });

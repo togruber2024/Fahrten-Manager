@@ -249,12 +249,6 @@ ACT.reimport = () => { dialog(`<h2>Excel-Datei neu einlesen</h2><p class="just">
   $('#reOk').onclick = () => { $('#dlg').close(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const buf = await f.arrayBuffer(); const book = await XL.load(buf); const d = MODEL.readState(book); d.done = CUR.trip.d.done; CUR.trip.d = d; CUR.trip.fileName = f.name; CUR.book = book; await DB.put('files', CUR.trip.id, buf); dirty(); render(); toast('Datei neu eingelesen'); }; inp.click(); }; };
 
 // ---------- Hilfe ----------
-$('#helpBtn').onclick = () => dialog(`<h2>Hilfe</h2>
-<p class="just"><b>Wie arbeitet die App?</b> Sie öffnet die Excel-Planungsdatei (Schulfahrtentool) und fragt alles ab, was dort in die grünen Felder gehört – verständlich formuliert und in der richtigen Reihenfolge. Gerechnet wird mit den Formeln aus der Datei selbst; die Ergebnisse stimmen deshalb mit Excel überein.</p>
-<p class="just"><b>Excel speichern</b> schreibt die Angaben in genau die Eingabezellen der Originaldatei. Formeln, Blattschutz, Auswahllisten und Layout bleiben unverändert. Excel rechnet beim Öffnen neu (die Vorschau im Finder/auf dem iPad zeigt evtl. noch alte Zwischenwerte).</p>
-<p class="just"><b>Daten:</b> Alles bleibt lokal auf diesem Gerät (Browser-Speicher). Zum Wechsel auf ein anderes Gerät: Excel speichern und dort öffnen, oder unter „Übersicht“ eine Sicherung (.fahrt) anlegen.</p>
-<p class="just"><b>Reihenfolge:</b> Die Schritte folgen der Checkliste der Datei. Häkchen bei „erledigt“ helfen beim Überblick, sind aber freiwillig.</p>
-<p class="muted small">Version ${(VERSION_FALLBACK / 100).toFixed(2)}</p>`);
 $('#homeBtn').onclick = $('#brand').onclick = () => { if (CUR) { saveTrip(); } VIEW = { phase: 'home' }; renderHome(); };
 
 $('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
@@ -310,8 +304,8 @@ const UPD=(()=>{
   if(location.protocol!=='file:'&&'fetch' in window){
     // Nach einem Update einmal kurz „Aktualisiert auf Version …“ zeigen
     setTimeout(()=>{try{const K='fahrten-manager-last-version',seen=+lsGet(K)||0;lsSet(K,String(mine));if(!seen||mine<=seen)return;
-      const t=document.createElement('div');t.className='cu-done';t.setAttribute('role','status');t.innerHTML=`<span>✓ Aktualisiert auf <b>Version ${verLabel(mine)}</b></span><button type="button" class="cu-x" aria-label="Hinweis schließen">✕</button>`;document.body.append(t);
-      const close=()=>{t.classList.add('cu-out');setTimeout(()=>t.remove(),250)};t.querySelector('.cu-x').onclick=close;setTimeout(close,12000)}catch(e){}},1500);
+      const t=document.createElement('div');t.className='cu-done';t.setAttribute('role','status');t.innerHTML=`<span>✓ Aktualisiert auf <b>Version ${verLabel(mine)}</b></span><button type="button" class="cu-news">Was ist neu?</button><button type="button" class="cu-x" aria-label="Hinweis schließen">✕</button>`;document.body.append(t);
+      const close=()=>{t.classList.add('cu-out');setTimeout(()=>t.remove(),250)};t.querySelector('.cu-x').onclick=close;t.querySelector('.cu-news').onclick=()=>{close();HELP.open('neu')};setTimeout(close,12000)}catch(e){}},1500);
     setTimeout(check,4000);setInterval(check,30*60000);document.addEventListener('visibilitychange',check);addEventListener('focus',check)}
   return {remote,update,check};
 })();
