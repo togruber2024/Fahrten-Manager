@@ -3,6 +3,9 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
+      ['iPhone-Ansicht', 'Auf dem iPhone stehen die Phasen als Leiste unten – wie im Classroom-Manager.', 'iPhone', '0.09'],
+      ['Briefe nach Inhalt benannt', 'Bei Tagesexkursionen heißen die Schritte „Elternbrief Anmeldung“ und „Elternbrief Abrechnung“. Bleibt bei der Abrechnung nichts übrig, entfallen Brief und Rückmeldungen.', 'Tagesexkursion', '0.09'],
       ['Hilfe wie im Classroom-Manager', 'Kapitel links, Suche oben, „Neu“ und „Gut zu wissen“ als Karten. Die Hilfe öffnet passend zur gerade geöffneten Phase.', '? oben rechts', '0.08'],
       ['Tagesexkursion sichtbar', 'Neben dem Fahrtnamen steht ein grünes Schild „Tagesexkursion“, wenn der vereinfachte Ablauf aktiv ist.', 'Kopfzeile', '0.07'],
       ['Lehrkräfte fahren kostenlos mit', 'Neue Frage im Schritt „Teilnahmebeitrag“: Bei „Nein“ zählen die Lehrkräfte bei den Kosten nicht mit und verzichten auf die Reisekostenvergütung. Bei Tagesexkursionen vorausgewählt.', 'Planung · Teilnahmebeitrag', '0.06'],
@@ -43,7 +46,7 @@ const HELP = (() => {
       ['Abschluss', 'Erstattung der Landesschulbehörde je Lehrkraft eintragen; die App erzeugt die Mailtexte zur Verrechnung.']] },
     { id: 'tag', title: 'Tagesexkursion', items: [
       ['Wann gilt sie?', 'Wenn die Art „Exkursion“ ist und nur ein Datum eingetragen ist. Neben dem Fahrtnamen steht dann „Tagesexkursion“.'],
-      ['Was ändert sich?', 'Keine Raten, keine Reiserücktrittsversicherung, Verpflegung „ohne“, keine Unterkunft, kein Elternbrief 2; die Lehrkräfte fahren standardmäßig kostenlos mit. Bei der Zahlungsweise bleibt nur das Zahlungsziel.'],
+      ['Was ändert sich?', 'Keine Raten, keine Reiserücktrittsversicherung, Verpflegung „ohne“, keine Unterkunft, kein Elternbrief 2; die Lehrkräfte fahren standardmäßig kostenlos mit. Bei der Zahlungsweise bleibt nur das Zahlungsziel. Die Briefe heißen „Elternbrief Anmeldung“ und „Elternbrief Abrechnung“; geht die Abrechnung genau auf, entfallen der Abrechnungsbrief und die Rückmeldungen.'],
       ['Ausschalten', 'Unter „Eckdaten“ auf „Alle Fragen zeigen“ tippen.']] },
     { id: 'excel', title: 'Excel-Datei', items: [
       ['Was wird gespeichert?', 'Nur die Eingabezellen (die grünen Felder) der Originaldatei. Formeln, Blattschutz, Auswahllisten, Farben und Druckbereiche bleiben unverändert.'],
@@ -54,13 +57,16 @@ const HELP = (() => {
     { id: 'daten', title: 'Daten & Geräte', items: [
       ['Wo liegen die Daten?', 'Nur auf diesem Gerät im Browser. Nichts wird ins Internet geschickt.'],
       ['Mehrere Fahrten', 'Jede geöffnete Datei wird eine eigene Fahrt unter „Meine Fahrten“ – mit eigener Excel-Datei und eigenem Fortschritt.'],
-      ['Gerät wechseln', 'Entweder „Excel speichern“ und am anderen Gerät öffnen (Häkchen gehen verloren) oder in der Übersicht „Sicherung (.fahrt)“ – damit kommt alles mit.'],
+      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine Datei. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
+      ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
+      ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
     { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
       ['Nach Updates suchen', 'Zeigt die installierte Version und lädt eine neuere auf Wunsch sofort.', 'App-Symbol → unten'],
       ['Update-Hinweis', 'Bei einer neuen Version erscheint oben „Neue Version verfügbar“. Ungefragt wird nie neu geladen.', 'oben unter der Kopfzeile'],
       ['Meine Fahrten', 'Zurück zur Liste aller Fahrten.', 'Kopfzeile → „Meine Fahrten“ oder App-Name'],
+      ['Backup', 'Alle Fahrten in einer Datei sichern und auf einem anderen Gerät öffnen.', 'Backup oben rechts'],
       ['Briefe kopieren', 'Kopiert Titel oder Text in die Zwischenablage – fertig zum Einfügen in IServ.', 'Elternbrief → „Kopieren“'],
       ['Vorschlag übernehmen', 'Beim Teilnahmebeitrag schlägt die App einen Betrag mit Puffer vor.', 'Planung → Teilnahmebeitrag'],
       ['Fahrt löschen', 'Entfernt die Fahrt nur aus der App; die Excel-Datei im Fahrtenordner bleibt.', 'Meine Fahrten → Papierkorb'],

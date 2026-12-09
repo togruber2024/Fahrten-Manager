@@ -117,6 +117,7 @@ function updateLive() {
 }
 const LIVE = {};
 const isTag = d => !!(d && !d.tagAus && d.art === 'Exkursion' && d.von && (!d.bis || d.bis === d.von));
+const stTitle = s => typeof s.title === 'function' ? s.title(CUR ? CUR.trip.d : MODEL.blank()) : s.title;
 const VSTEPS = d => STEPS.filter(s => !(s.skip && s.skip(d)));
 const ACT = {};
 
@@ -130,21 +131,22 @@ function render() {
   const keepFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.b : null;
   const sy = window.scrollY;
   $('#topTrip').classList.toggle('hide', !CUR);
+  document.documentElement.classList.toggle('in-trip', !!CUR && VIEW.phase !== 'home');
   $('#exportBtn').classList.toggle('hide', !CUR);
   if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
   $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
   let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
-    return `<button data-phase="${k}" class="${VIEW.phase === k ? 'active' : ''}">${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}${l}</button>`; }).join('')}</nav>`;
+    return `<button data-phase="${k}" data-short="${['Übersicht', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][k === 'cockpit' ? 0 : k]}" class="${VIEW.phase === k ? 'active' : ''}"><svg class="ph-ic" viewBox="0 0 24 24" aria-hidden="true">${(typeof PH_ICONS !== 'undefined' && PH_ICONS[k]) || ''}</svg>${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}<span class="ph-l">${l}</span></button>`; }).join('')}</nav>`;
   if (VIEW.phase === 'cockpit') h += renderCockpit();
   else {
     if (isTag(d)) applyTagDefaults(d);
     const VS_ = VSTEPS(d), list = VS_.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
     const all = VS_.indexOf(st), prev = VS_[all - 1], next = VS_[all + 1];
     let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
-    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
-      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${typeof st.intro === 'function' ? st.intro(d) : st.intro}</p>` : ''}</div></div>
+    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(stTitle(s))}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
+      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(stTitle(st))}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${typeof st.intro === 'function' ? st.intro(d) : st.intro}</p>` : ''}</div></div>
       ${body}
       <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
   }
@@ -156,7 +158,7 @@ function render() {
 
 // ---------- Startseite ----------
 async function renderHome() {
-  CUR = null; CALC = null; $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
+  CUR = null; CALC = null; document.documentElement.classList.remove('in-trip'); $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
   const trips = (await DB.all('trips')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const hasVorlage = !!(await DB.get('files', 'vorlage'));
   let h = `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
@@ -189,7 +191,7 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 async function openFile(f) {
   try {
     const buf = await f.arrayBuffer();
-    if (/\.fahrt$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) return restoreBackup(buf);
+    if (/\.(fahrt|json)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) { const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app === 'Fahrten-Manager' && j.trips) return restoreAll(j); return restoreBackup(buf); }
     const book = await XL.load(buf);
     if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
     const ver = (book.cells.Checkliste && book.cells.Checkliste.get('E2') || {}).v || '';

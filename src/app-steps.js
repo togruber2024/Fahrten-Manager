@@ -89,6 +89,9 @@ ACT.exportRKR = el => { const d = P(), p = pers(el.dataset.id); exportExcel({ rk
 ACT.printErkl = () => printErklaerung();
 ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
 
+// Restbetrag der Abrechnung genau 0 (z. B. Tagesexkursion ohne Puffer) → kein Elternbrief zur Abrechnung nötig
+function restNull(d) { if (!CUR || CUR.trip.d !== d) return false; const r = V('Abrechnung', 'H43'); return isNum(r) && Math.abs(r) < 0.005; }
+
 // ---------- Tagesexkursion: unnötige Angaben passend vorbelegen ----------
 function applyTagDefaults(d) {
   let ch = false; const set = (k, v) => { if (!d[k]) { d[k] = v; ch = true; } };
@@ -225,7 +228,7 @@ const STEPS = [
     UI.q('Wird ein Ausweis benötigt?', '', UI.seg('ausweis', L.ausweis)) +
     UI.q('Soll die Versichertenkarte mitgenommen werden?', '', UI.yn('versKarte')) +
     UI.q('So erscheinen die Zusatzpunkte in der Erklärung', '', `<div class="letter" style="max-height:none">${esc(VS('Angaben', 'B54'))}</div>`) },
-{ id: 'eb1', phase: 2, title: 'Elternbrief 1', sub: 'Anmeldung & Erklärung',
+{ id: 'eb1', phase: 2, title: d => isTag(d) ? 'Elternbrief Anmeldung' : 'Elternbrief 1', sub: 'Anmeldung & Erklärung',
   status: d => d.done.eb1 && d.done.erkl2 ? 'done' : (d.done.eb1 ? 'warn' : ''),
   render: d => {
     const miss = VS('Elternbrief1', 'E1');
@@ -342,7 +345,7 @@ const STEPS = [
     h += `<div class="flex" style="margin:12px 0"><button class="btn" data-act="export">${ICON.down}Excel speichern</button></div>` + UI.todo('abEin', 'Blätter „Abrechnung“ und „Storno“ mit allen Belegen im Fahrtenordner abgelegt, Mail zur Bearbeitung geschickt') + UI.orig([['E', 11, 12]]) + UI.todo('abGen', 'Abrechnung und ggf. Erstattungen genehmigt') + UI.orig([['E', 14]]);
     return h;
   } },
-{ id: 'eb3', phase: 4, title: 'Elternbrief 3', sub: 'Rückzahlung oder Nachzahlung',
+{ id: 'eb3', phase: 4, title: d => isTag(d) ? 'Elternbrief Abrechnung' : 'Elternbrief 3', sub: 'Rückzahlung oder Nachzahlung', skip: d => isTag(d) && restNull(d),
   status: d => d.done.eb3 ? 'done' : '',
   render: d => {
     const r = V('Abrechnung', 'H43');
@@ -352,7 +355,7 @@ const STEPS = [
     h += UI.todo('eb3', 'Elternbrief 3 über IServ versendet') + UI.orig([['E', 16, 18]]);
     return h;
   } },
-{ id: 'rue', phase: 4, title: 'Rückmeldungen', sub: 'Rückzahlung oder Spende',
+{ id: 'rue', phase: 4, title: 'Rückmeldungen', sub: 'Rückzahlung oder Spende', skip: d => isTag(d) && restNull(d),
   intro: 'Für jede Schülerin und jeden Schüler festhalten, was mit dem Restbetrag passiert. Wer bis zur Frist nicht antwortet, spendet; bei BuT geht der Betrag an die Stelle zurück, die gezahlt hat.',
   status: d => { const l = MODEL.reisende(d); return l.length && l.every(x => x.rueck) ? 'done' : (l.some(x => x.rueck) ? 'warn' : ''); },
   render: d => {
@@ -429,7 +432,7 @@ function renderCockpit() {
   const k = V('Kostenplan', 'H42'), r = V('Kostenplan', 'H43'), n = V('Kostenplan', 'H9');
   const zahl = d.schueler.length ? d.schueler.filter((x, i) => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung' && VS('TN-Verw', 'N' + (19 + i)) === 'ok').length : null;
   let h = `<div class="grid g2" style="margin-bottom:24px">`;
-  h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(next.title)}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(typeof next.sub === 'function' ? next.sub(d) : (next.sub || ''))}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
+  h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(stTitle(next))}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(typeof next.sub === 'function' ? next.sub(d) : (next.sub || ''))}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
     : `<div class="card next"><h2>Alles erledigt</h2><p class="muted">Alle Schritte sind abgehakt.</p></div>`;
   h += `<div class="card"><div class="muted small">Fahrt</div><h2 style="margin:4px 0">${esc(tripName(CUR.trip))}</h2><p class="muted small">${d.von ? fmtDate(d.von) + (d.bis && d.bis !== d.von ? ' – ' + fmtDate(d.bis) : '') : 'Datum offen'}${d.klassen ? ' · ' + esc(d.klassen) : ''}${MODEL.verantwortlich(d) ? ' · ' + esc(fullName(MODEL.verantwortlich(d))) : ''}</p>
     <div class="flex"><button class="btn sm" data-act="export">${ICON.down}Excel speichern</button><button class="btn sm" data-act="backup">Sicherung (.fahrt)</button><button class="btn sm" data-act="reimport">${ICON.up}Excel-Datei neu einlesen</button></div>
@@ -441,7 +444,7 @@ function renderCockpit() {
     <div class="card kpi"><div class="l">Zahlungen vollständig</div><div class="v">${zahl == null ? '–' : zahl + ' / ' + d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length}</div><div class="d">${d.raten === 'ja' ? 'in zwei Raten' : 'Gesamtbetrag'}</div></div></div>`;
   h += `<div class="grid g4" style="gap:16px">${[1, 2, 3, 4].map(ph => { const list = VSTEPS(d).filter(s => s.phase === ph);
     return `<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][ph]}</h2><span class="muted small">${list.filter(s => status(s) === 'done').length}/${list.length}</span></div>
-      <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(s.title)}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+      <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(stTitle(s))}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
   const warn = [];
   [['Kostenplan', 'H7', v => v === 'FALSCH' ? 'Das Datum im Kostenplan ist ungültig (Ende vor Beginn).' : ''], ['Angaben', 'G7'], ['Angaben', 'G17'], ['Angaben', 'G20'], ['Angaben', 'E13'], ['TN-Verw', 'W7'], ['TN-Verw', 'O16']].forEach(([s, r, f]) => { const v = VS(s, r); const t = f ? f(v) : v; if (t && !(r === 'G17' && !d.ziel1) && !(r === 'G20' && !d.raten)) warn.push(t); });
   if (warn.length) h += `<div class="card" style="margin-top:24px"><h2>Hinweise aus der Excel-Datei</h2>${warn.map(w => UI.msg('warn', esc(w))).join('')}</div>`;

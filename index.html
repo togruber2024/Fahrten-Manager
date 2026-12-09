@@ -214,6 +214,32 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
 .help-new{font-size:.7rem;font-weight:700;color:#7a5216;background:#fff3e2;border:1px solid #efcf9c;border-radius:6px;padding:0 6px;vertical-align:2px}
 .cu-done .cu-news{height:36px;padding:0 12px;border:1px solid #9fd3b4;border-radius:9px;background:#fff;color:#1f7a45;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
 @media(max-width:640px){.help-body{flex-direction:column}.help-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--grid);padding:8px}.help-nav button{white-space:nowrap}.help-head{flex-wrap:wrap}.help-search{order:3;flex-basis:100%}.help-content{padding:14px 16px 20px}}
+/* Backup-Menü */
+.tabmenu{position:fixed;z-index:60;min-width:240px;padding:6px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px}
+.tabmenu[hidden]{display:none}
+.tabmenu button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;background:none;border-radius:8px;padding:9px 10px;cursor:pointer;color:var(--ink);font:inherit}
+.tabmenu button:hover{background:var(--surface-2)}.tabmenu small{display:block;color:var(--ink-2);font-size:12px}
+#backupBtn{position:relative}#backupBtn.due::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#e8833a;box-shadow:0 0 0 2px var(--surface)}
+.ph-ic{display:none}
+/* iPhone: Phasen als Leiste unten */
+@media (max-width:540px) and (orientation:portrait){
+  nav.phases{position:fixed;left:0;right:0;bottom:0;z-index:50;width:auto;max-width:none;margin:0;border-radius:0;justify-content:space-around;gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
+  nav.phases button{flex:1;flex-direction:column;gap:2px;min-height:0;padding:5px 0;font-size:10.5px;font-weight:500;border-radius:8px;background:none!important;box-shadow:none!important;position:relative}
+  nav.phases button.active{color:var(--ui-t)}
+  nav.phases .ph-ic{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  nav.phases .pnum{position:absolute;top:0;left:calc(50% + 6px);width:15px;height:15px;font-size:9px}
+  nav.phases .pnum:not(.ok){display:none}
+  nav.phases .ph-l{display:none}nav.phases button::after{content:attr(data-short)}
+  main{padding-bottom:96px}
+  .top-trip b{display:none}
+  #backupBtn .lbl,#backupBtn svg:last-child{display:none}#backupBtn{width:40px;padding:0}
+  .kpi .v{font-size:21px}
+  .stepfoot .btn{flex:1}
+  html.in-trip .brand-text{display:none}
+  .grid:has(>.kpi){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .kpi{padding:12px}
+  .toast,.cu-done{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
 /* Druck: Einverständniserklärung */
 #print{display:none}
 @media print{
@@ -242,7 +268,7 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
   <button class="btn primary hide" id="exportBtn" title="Ausgefüllte Excel-Datei speichern"><svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Excel speichern</span></button>
 </div></header>
 <main id="main"></main>
-<input type="file" id="fileIn" accept=".xlsx,.fahrt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
+<input type="file" id="fileIn" accept=".xlsx,.fahrt,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
 <dialog id="dlg"><button class="dlgx" onclick="this.closest('dialog').close()" aria-label="Schließen">✕</button><div id="dlgBody"></div></dialog>
 <div class="toast" id="toast"></div>
 <div id="print"></div>
@@ -924,7 +950,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 8; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 9; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1042,6 +1068,7 @@ function updateLive() {
 }
 const LIVE = {};
 const isTag = d => !!(d && !d.tagAus && d.art === 'Exkursion' && d.von && (!d.bis || d.bis === d.von));
+const stTitle = s => typeof s.title === 'function' ? s.title(CUR ? CUR.trip.d : MODEL.blank()) : s.title;
 const VSTEPS = d => STEPS.filter(s => !(s.skip && s.skip(d)));
 const ACT = {};
 
@@ -1055,21 +1082,22 @@ function render() {
   const keepFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.b : null;
   const sy = window.scrollY;
   $('#topTrip').classList.toggle('hide', !CUR);
+  document.documentElement.classList.toggle('in-trip', !!CUR && VIEW.phase !== 'home');
   $('#exportBtn').classList.toggle('hide', !CUR);
   if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
   $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
   let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
-    return `<button data-phase="${k}" class="${VIEW.phase === k ? 'active' : ''}">${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}${l}</button>`; }).join('')}</nav>`;
+    return `<button data-phase="${k}" data-short="${['Übersicht', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][k === 'cockpit' ? 0 : k]}" class="${VIEW.phase === k ? 'active' : ''}"><svg class="ph-ic" viewBox="0 0 24 24" aria-hidden="true">${(typeof PH_ICONS !== 'undefined' && PH_ICONS[k]) || ''}</svg>${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}<span class="ph-l">${l}</span></button>`; }).join('')}</nav>`;
   if (VIEW.phase === 'cockpit') h += renderCockpit();
   else {
     if (isTag(d)) applyTagDefaults(d);
     const VS_ = VSTEPS(d), list = VS_.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
     const all = VS_.indexOf(st), prev = VS_[all - 1], next = VS_[all + 1];
     let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
-    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
-      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${typeof st.intro === 'function' ? st.intro(d) : st.intro}</p>` : ''}</div></div>
+    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(stTitle(s))}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
+      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(stTitle(st))}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${typeof st.intro === 'function' ? st.intro(d) : st.intro}</p>` : ''}</div></div>
       ${body}
       <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
   }
@@ -1081,7 +1109,7 @@ function render() {
 
 // ---------- Startseite ----------
 async function renderHome() {
-  CUR = null; CALC = null; $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
+  CUR = null; CALC = null; document.documentElement.classList.remove('in-trip'); $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
   const trips = (await DB.all('trips')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const hasVorlage = !!(await DB.get('files', 'vorlage'));
   let h = `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
@@ -1114,7 +1142,7 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 async function openFile(f) {
   try {
     const buf = await f.arrayBuffer();
-    if (/\.fahrt$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) return restoreBackup(buf);
+    if (/\.(fahrt|json)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) { const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app === 'Fahrten-Manager' && j.trips) return restoreAll(j); return restoreBackup(buf); }
     const book = await XL.load(buf);
     if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
     const ver = (book.cells.Checkliste && book.cells.Checkliste.get('E2') || {}).v || '';
@@ -1326,6 +1354,9 @@ ACT.exportRKR = el => { const d = P(), p = pers(el.dataset.id); exportExcel({ rk
 ACT.printErkl = () => printErklaerung();
 ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
 
+// Restbetrag der Abrechnung genau 0 (z. B. Tagesexkursion ohne Puffer) → kein Elternbrief zur Abrechnung nötig
+function restNull(d) { if (!CUR || CUR.trip.d !== d) return false; const r = V('Abrechnung', 'H43'); return isNum(r) && Math.abs(r) < 0.005; }
+
 // ---------- Tagesexkursion: unnötige Angaben passend vorbelegen ----------
 function applyTagDefaults(d) {
   let ch = false; const set = (k, v) => { if (!d[k]) { d[k] = v; ch = true; } };
@@ -1462,7 +1493,7 @@ const STEPS = [
     UI.q('Wird ein Ausweis benötigt?', '', UI.seg('ausweis', L.ausweis)) +
     UI.q('Soll die Versichertenkarte mitgenommen werden?', '', UI.yn('versKarte')) +
     UI.q('So erscheinen die Zusatzpunkte in der Erklärung', '', `<div class="letter" style="max-height:none">${esc(VS('Angaben', 'B54'))}</div>`) },
-{ id: 'eb1', phase: 2, title: 'Elternbrief 1', sub: 'Anmeldung & Erklärung',
+{ id: 'eb1', phase: 2, title: d => isTag(d) ? 'Elternbrief Anmeldung' : 'Elternbrief 1', sub: 'Anmeldung & Erklärung',
   status: d => d.done.eb1 && d.done.erkl2 ? 'done' : (d.done.eb1 ? 'warn' : ''),
   render: d => {
     const miss = VS('Elternbrief1', 'E1');
@@ -1579,7 +1610,7 @@ const STEPS = [
     h += `<div class="flex" style="margin:12px 0"><button class="btn" data-act="export">${ICON.down}Excel speichern</button></div>` + UI.todo('abEin', 'Blätter „Abrechnung“ und „Storno“ mit allen Belegen im Fahrtenordner abgelegt, Mail zur Bearbeitung geschickt') + UI.orig([['E', 11, 12]]) + UI.todo('abGen', 'Abrechnung und ggf. Erstattungen genehmigt') + UI.orig([['E', 14]]);
     return h;
   } },
-{ id: 'eb3', phase: 4, title: 'Elternbrief 3', sub: 'Rückzahlung oder Nachzahlung',
+{ id: 'eb3', phase: 4, title: d => isTag(d) ? 'Elternbrief Abrechnung' : 'Elternbrief 3', sub: 'Rückzahlung oder Nachzahlung', skip: d => isTag(d) && restNull(d),
   status: d => d.done.eb3 ? 'done' : '',
   render: d => {
     const r = V('Abrechnung', 'H43');
@@ -1589,7 +1620,7 @@ const STEPS = [
     h += UI.todo('eb3', 'Elternbrief 3 über IServ versendet') + UI.orig([['E', 16, 18]]);
     return h;
   } },
-{ id: 'rue', phase: 4, title: 'Rückmeldungen', sub: 'Rückzahlung oder Spende',
+{ id: 'rue', phase: 4, title: 'Rückmeldungen', sub: 'Rückzahlung oder Spende', skip: d => isTag(d) && restNull(d),
   intro: 'Für jede Schülerin und jeden Schüler festhalten, was mit dem Restbetrag passiert. Wer bis zur Frist nicht antwortet, spendet; bei BuT geht der Betrag an die Stelle zurück, die gezahlt hat.',
   status: d => { const l = MODEL.reisende(d); return l.length && l.every(x => x.rueck) ? 'done' : (l.some(x => x.rueck) ? 'warn' : ''); },
   render: d => {
@@ -1666,7 +1697,7 @@ function renderCockpit() {
   const k = V('Kostenplan', 'H42'), r = V('Kostenplan', 'H43'), n = V('Kostenplan', 'H9');
   const zahl = d.schueler.length ? d.schueler.filter((x, i) => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung' && VS('TN-Verw', 'N' + (19 + i)) === 'ok').length : null;
   let h = `<div class="grid g2" style="margin-bottom:24px">`;
-  h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(next.title)}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(typeof next.sub === 'function' ? next.sub(d) : (next.sub || ''))}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
+  h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(stTitle(next))}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(typeof next.sub === 'function' ? next.sub(d) : (next.sub || ''))}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
     : `<div class="card next"><h2>Alles erledigt</h2><p class="muted">Alle Schritte sind abgehakt.</p></div>`;
   h += `<div class="card"><div class="muted small">Fahrt</div><h2 style="margin:4px 0">${esc(tripName(CUR.trip))}</h2><p class="muted small">${d.von ? fmtDate(d.von) + (d.bis && d.bis !== d.von ? ' – ' + fmtDate(d.bis) : '') : 'Datum offen'}${d.klassen ? ' · ' + esc(d.klassen) : ''}${MODEL.verantwortlich(d) ? ' · ' + esc(fullName(MODEL.verantwortlich(d))) : ''}</p>
     <div class="flex"><button class="btn sm" data-act="export">${ICON.down}Excel speichern</button><button class="btn sm" data-act="backup">Sicherung (.fahrt)</button><button class="btn sm" data-act="reimport">${ICON.up}Excel-Datei neu einlesen</button></div>
@@ -1678,7 +1709,7 @@ function renderCockpit() {
     <div class="card kpi"><div class="l">Zahlungen vollständig</div><div class="v">${zahl == null ? '–' : zahl + ' / ' + d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length}</div><div class="d">${d.raten === 'ja' ? 'in zwei Raten' : 'Gesamtbetrag'}</div></div></div>`;
   h += `<div class="grid g4" style="gap:16px">${[1, 2, 3, 4].map(ph => { const list = VSTEPS(d).filter(s => s.phase === ph);
     return `<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][ph]}</h2><span class="muted small">${list.filter(s => status(s) === 'done').length}/${list.length}</span></div>
-      <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(s.title)}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+      <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(stTitle(s))}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
   const warn = [];
   [['Kostenplan', 'H7', v => v === 'FALSCH' ? 'Das Datum im Kostenplan ist ungültig (Ende vor Beginn).' : ''], ['Angaben', 'G7'], ['Angaben', 'G17'], ['Angaben', 'G20'], ['Angaben', 'E13'], ['TN-Verw', 'W7'], ['TN-Verw', 'O16']].forEach(([s, r, f]) => { const v = VS(s, r); const t = f ? f(v) : v; if (t && !(r === 'G17' && !d.ziel1) && !(r === 'G20' && !d.raten)) warn.push(t); });
   if (warn.length) h += `<div class="card" style="margin-top:24px"><h2>Hinweise aus der Excel-Datei</h2>${warn.map(w => UI.msg('warn', esc(w))).join('')}</div>`;
@@ -1719,6 +1750,9 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
+      ['iPhone-Ansicht', 'Auf dem iPhone stehen die Phasen als Leiste unten – wie im Classroom-Manager.', 'iPhone', '0.09'],
+      ['Briefe nach Inhalt benannt', 'Bei Tagesexkursionen heißen die Schritte „Elternbrief Anmeldung“ und „Elternbrief Abrechnung“. Bleibt bei der Abrechnung nichts übrig, entfallen Brief und Rückmeldungen.', 'Tagesexkursion', '0.09'],
       ['Hilfe wie im Classroom-Manager', 'Kapitel links, Suche oben, „Neu“ und „Gut zu wissen“ als Karten. Die Hilfe öffnet passend zur gerade geöffneten Phase.', '? oben rechts', '0.08'],
       ['Tagesexkursion sichtbar', 'Neben dem Fahrtnamen steht ein grünes Schild „Tagesexkursion“, wenn der vereinfachte Ablauf aktiv ist.', 'Kopfzeile', '0.07'],
       ['Lehrkräfte fahren kostenlos mit', 'Neue Frage im Schritt „Teilnahmebeitrag“: Bei „Nein“ zählen die Lehrkräfte bei den Kosten nicht mit und verzichten auf die Reisekostenvergütung. Bei Tagesexkursionen vorausgewählt.', 'Planung · Teilnahmebeitrag', '0.06'],
@@ -1759,7 +1793,7 @@ const HELP = (() => {
       ['Abschluss', 'Erstattung der Landesschulbehörde je Lehrkraft eintragen; die App erzeugt die Mailtexte zur Verrechnung.']] },
     { id: 'tag', title: 'Tagesexkursion', items: [
       ['Wann gilt sie?', 'Wenn die Art „Exkursion“ ist und nur ein Datum eingetragen ist. Neben dem Fahrtnamen steht dann „Tagesexkursion“.'],
-      ['Was ändert sich?', 'Keine Raten, keine Reiserücktrittsversicherung, Verpflegung „ohne“, keine Unterkunft, kein Elternbrief 2; die Lehrkräfte fahren standardmäßig kostenlos mit. Bei der Zahlungsweise bleibt nur das Zahlungsziel.'],
+      ['Was ändert sich?', 'Keine Raten, keine Reiserücktrittsversicherung, Verpflegung „ohne“, keine Unterkunft, kein Elternbrief 2; die Lehrkräfte fahren standardmäßig kostenlos mit. Bei der Zahlungsweise bleibt nur das Zahlungsziel. Die Briefe heißen „Elternbrief Anmeldung“ und „Elternbrief Abrechnung“; geht die Abrechnung genau auf, entfallen der Abrechnungsbrief und die Rückmeldungen.'],
       ['Ausschalten', 'Unter „Eckdaten“ auf „Alle Fragen zeigen“ tippen.']] },
     { id: 'excel', title: 'Excel-Datei', items: [
       ['Was wird gespeichert?', 'Nur die Eingabezellen (die grünen Felder) der Originaldatei. Formeln, Blattschutz, Auswahllisten, Farben und Druckbereiche bleiben unverändert.'],
@@ -1770,13 +1804,16 @@ const HELP = (() => {
     { id: 'daten', title: 'Daten & Geräte', items: [
       ['Wo liegen die Daten?', 'Nur auf diesem Gerät im Browser. Nichts wird ins Internet geschickt.'],
       ['Mehrere Fahrten', 'Jede geöffnete Datei wird eine eigene Fahrt unter „Meine Fahrten“ – mit eigener Excel-Datei und eigenem Fortschritt.'],
-      ['Gerät wechseln', 'Entweder „Excel speichern“ und am anderen Gerät öffnen (Häkchen gehen verloren) oder in der Übersicht „Sicherung (.fahrt)“ – damit kommt alles mit.'],
+      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine Datei. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
+      ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
+      ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
     { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
       ['Nach Updates suchen', 'Zeigt die installierte Version und lädt eine neuere auf Wunsch sofort.', 'App-Symbol → unten'],
       ['Update-Hinweis', 'Bei einer neuen Version erscheint oben „Neue Version verfügbar“. Ungefragt wird nie neu geladen.', 'oben unter der Kopfzeile'],
       ['Meine Fahrten', 'Zurück zur Liste aller Fahrten.', 'Kopfzeile → „Meine Fahrten“ oder App-Name'],
+      ['Backup', 'Alle Fahrten in einer Datei sichern und auf einem anderen Gerät öffnen.', 'Backup oben rechts'],
       ['Briefe kopieren', 'Kopiert Titel oder Text in die Zwischenablage – fertig zum Einfügen in IServ.', 'Elternbrief → „Kopieren“'],
       ['Vorschlag übernehmen', 'Beim Teilnahmebeitrag schlägt die App einen Betrag mit Puffer vor.', 'Planung → Teilnahmebeitrag'],
       ['Fahrt löschen', 'Entfernt die Fahrt nur aus der App; die Excel-Datei im Fahrtenordner bleibt.', 'Meine Fahrten → Papierkorb'],
@@ -1824,6 +1861,59 @@ const HELP = (() => {
 $('#helpBtn').onclick = () => HELP.open();
 $('#appVer').style.cursor = 'pointer'; $('#appVer').title = 'Was ist neu?';
 $('#appVer').addEventListener('click', e => { e.stopPropagation(); HELP.open('neu'); });
+
+// ---------- Backup aller Fahrten (wie im Classroom-Manager: „Backup“ → Jetzt sichern / Öffnen …) ----------
+const BACKUP_KEY = 'fahrten-manager-last-backup';
+const b64of = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const bufOf = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+async function backupAll() {
+  if (CUR) await saveTrip();
+  const trips = await DB.all('trips'), out = [];
+  for (const t of trips) { const f = await DB.get('files', t.id); out.push({ trip: t, file: f ? b64of(f) : null }); }
+  const vorlage = await DB.get('files', 'vorlage');
+  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: { palette: lsGet(PAL_KEY), theme: lsGet(THEME_KEY) } };
+  download(JSON.stringify(data), `Fahrten-Manager Backup ${todayIso()}.json`, 'application/json');
+  lsSet(BACKUP_KEY, String(Date.now())); backupState(); toast(`Backup gespeichert (${out.length} ${out.length === 1 ? 'Fahrt' : 'Fahrten'})`);
+}
+async function restoreAll(j) {
+  const ex = new Set((await DB.all('trips')).map(t => t.id));
+  const neu = j.trips.filter(x => !ex.has(x.trip.id)).length, gleich = j.trips.length - neu;
+  dialog(`<h2>Backup öffnen</h2><p class="just">Das Backup vom <b>${new Date(j.saved).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</b> enthält ${j.trips.length} ${j.trips.length === 1 ? 'Fahrt' : 'Fahrten'}.</p>
+    <p class="just">${neu ? `${neu} ${neu === 1 ? 'Fahrt wird' : 'Fahrten werden'} hinzugefügt. ` : ''}${gleich ? `${gleich} ${gleich === 1 ? 'Fahrt gibt' : 'Fahrten gibt'} es schon auf diesem Gerät – ${gleich === 1 ? 'sie wird' : 'sie werden'} durch den Stand aus dem Backup ersetzt.` : ''} Andere Fahrten auf diesem Gerät bleiben erhalten.</p>
+    <div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="rsOk">Wiederherstellen</button></div>`);
+  $('#rsOk').onclick = async () => {
+    for (const x of j.trips) { if (x.file) await DB.put('files', x.trip.id, bufOf(x.file)); await DB.put('trips', x.trip.id, x.trip); }
+    if (j.vorlage && !(await DB.get('files', 'vorlage'))) await DB.put('files', 'vorlage', bufOf(j.vorlage));
+    $('#dlg').close(); CUR = null; VIEW = { phase: 'home' }; renderHome(); toast('Backup wiederhergestellt');
+  };
+}
+function backupState() {
+  const b = $('#backupBtn'); if (!b) return; const last = +lsGet(BACKUP_KEY) || 0, days = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  DB.all('trips').then(ts => { const due = ts.length && (days == null || days >= 7); b.classList.toggle('due', !!due);
+    b.title = last ? `Letztes Backup: ${new Date(last).toLocaleDateString('de-DE')}${due ? ' – mal wieder sichern' : ''}` : (ts.length ? 'Noch kein Backup gespeichert' : 'Backup'); });
+}
+{
+  const btn = document.createElement('button'); btn.className = 'btn'; btn.id = 'backupBtn'; btn.setAttribute('aria-haspopup', 'menu');
+  btn.innerHTML = '<svg class="hi" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M5 20h14"/></svg><span class="lbl">Backup</span><svg class="hi" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+  $('#helpBtn').after(btn);
+  const menu = document.createElement('div'); menu.className = 'tabmenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+  menu.innerHTML = `<button type="button" data-bk="save"><svg class="hi" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M5 20h14"/></svg><span>Jetzt sichern<small>alle Fahrten in einer Datei</small></span></button>
+    <button type="button" data-bk="open"><svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Öffnen …<small>Backup oder Sicherung laden</small></span></button>`;
+  document.body.append(menu);
+  const close = () => { menu.hidden = true; removeEventListener('pointerdown', off, true); }, off = e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+  btn.onclick = () => { if (!menu.hidden) { close(); return; } menu.hidden = false; const r = btn.getBoundingClientRect(); menu.style.top = (r.bottom + 6) + 'px'; menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px'; addEventListener('pointerdown', off, true); };
+  menu.onclick = e => { const b = e.target.closest('[data-bk]'); if (!b) return; close(); if (b.dataset.bk === 'save') backupAll(); else $('#fileIn').click(); };
+  backupState();
+}
+
+// ---------- iPhone: Phasen als Leiste unten (wie im Classroom-Manager) ----------
+const PH_ICONS = {
+  cockpit: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  1: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  2: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
+  3: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M4 11h16M8 19v-3M16 19v-3"/>',
+  4: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+};
 
 </script>
 </body>

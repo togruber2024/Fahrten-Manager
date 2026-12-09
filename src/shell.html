@@ -214,6 +214,32 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
 .help-new{font-size:.7rem;font-weight:700;color:#7a5216;background:#fff3e2;border:1px solid #efcf9c;border-radius:6px;padding:0 6px;vertical-align:2px}
 .cu-done .cu-news{height:36px;padding:0 12px;border:1px solid #9fd3b4;border-radius:9px;background:#fff;color:#1f7a45;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
 @media(max-width:640px){.help-body{flex-direction:column}.help-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--grid);padding:8px}.help-nav button{white-space:nowrap}.help-head{flex-wrap:wrap}.help-search{order:3;flex-basis:100%}.help-content{padding:14px 16px 20px}}
+/* Backup-Menü */
+.tabmenu{position:fixed;z-index:60;min-width:240px;padding:6px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px}
+.tabmenu[hidden]{display:none}
+.tabmenu button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;background:none;border-radius:8px;padding:9px 10px;cursor:pointer;color:var(--ink);font:inherit}
+.tabmenu button:hover{background:var(--surface-2)}.tabmenu small{display:block;color:var(--ink-2);font-size:12px}
+#backupBtn{position:relative}#backupBtn.due::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#e8833a;box-shadow:0 0 0 2px var(--surface)}
+.ph-ic{display:none}
+/* iPhone: Phasen als Leiste unten */
+@media (max-width:540px) and (orientation:portrait){
+  nav.phases{position:fixed;left:0;right:0;bottom:0;z-index:50;width:auto;max-width:none;margin:0;border-radius:0;justify-content:space-around;gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
+  nav.phases button{flex:1;flex-direction:column;gap:2px;min-height:0;padding:5px 0;font-size:10.5px;font-weight:500;border-radius:8px;background:none!important;box-shadow:none!important;position:relative}
+  nav.phases button.active{color:var(--ui-t)}
+  nav.phases .ph-ic{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  nav.phases .pnum{position:absolute;top:0;left:calc(50% + 6px);width:15px;height:15px;font-size:9px}
+  nav.phases .pnum:not(.ok){display:none}
+  nav.phases .ph-l{display:none}nav.phases button::after{content:attr(data-short)}
+  main{padding-bottom:96px}
+  .top-trip b{display:none}
+  #backupBtn .lbl,#backupBtn svg:last-child{display:none}#backupBtn{width:40px;padding:0}
+  .kpi .v{font-size:21px}
+  .stepfoot .btn{flex:1}
+  html.in-trip .brand-text{display:none}
+  .grid:has(>.kpi){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .kpi{padding:12px}
+  .toast,.cu-done{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
 /* Druck: Einverständniserklärung */
 #print{display:none}
 @media print{
@@ -242,7 +268,7 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
   <button class="btn primary hide" id="exportBtn" title="Ausgefüllte Excel-Datei speichern"><svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Excel speichern</span></button>
 </div></header>
 <main id="main"></main>
-<input type="file" id="fileIn" accept=".xlsx,.fahrt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
+<input type="file" id="fileIn" accept=".xlsx,.fahrt,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
 <dialog id="dlg"><button class="dlgx" onclick="this.closest('dialog').close()" aria-label="Schließen">✕</button><div id="dlgBody"></div></dialog>
 <div class="toast" id="toast"></div>
 <div id="print"></div>
