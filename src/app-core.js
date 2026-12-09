@@ -1,0 +1,271 @@
+// ---------- Fahrten-Manager: Grundgerüst ----------
+const VERSION_FALLBACK = 1; // = VERSION in sw.js (1 = 0.01)
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const eur = (v, dash) => isNum(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : (dash || '–');
+const numDe = v => isNum(v) ? String(v).replace('.', ',') : '';
+function parseDe(s) { s = String(s == null ? '' : s).trim().replace(/\s|€/g, ''); if (!s) return null; if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, ''); s = s.replace(',', '.'); const n = Number(s); return isNaN(n) ? null : n; }
+const fmtDate = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; };
+const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+const weekend = iso => { if (!iso) return false; const w = new Date(iso + 'T12:00:00Z').getUTCDay(); return w === 0 || w === 6; };
+const ICON = {
+  check: '<svg class="hi" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>',
+  info: '<svg class="hi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  warn: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  copy: '<svg class="hi" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  plus: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  down: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg>',
+  print: '<svg class="hi" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14.5h10V21H7z"/></svg>',
+  left: '<svg class="hi" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  right: '<svg class="hi" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  trash: '<svg class="hi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms || 2800); }
+function dialog(html) { $('#dlgBody').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); return d; }
+
+// ---------- Speicher (IndexedDB, nur auf diesem Gerät) ----------
+const DB = (() => {
+  let db;
+  const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('fahrten-manager', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips'); r.result.createObjectStore('files'); }; r.onsuccess = () => { db = r.result; res(db); }; r.onerror = () => rej(r.error); });
+  const tx = (store, mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { get: (s, k) => tx(s, 'readonly', st => st.get(k)), put: (s, k, v) => tx(s, 'readwrite', st => st.put(v, k)), del: (s, k) => tx(s, 'readwrite', st => st.delete(k)), all: s => tx(s, 'readonly', st => st.getAll()) };
+})();
+
+// ---------- Zustand ----------
+let CUR = null;           // { trip, book }
+let VIEW = { phase: 'home', step: null };
+let CALC = null;
+const calc = () => CALC || (CALC = MODEL.calc(CUR.book, CUR.trip.d));
+const V = (sh, ref) => { const v = calc().v(sh, ref); return v instanceof FX.Err ? null : v; };
+const VS = (sh, ref) => { const v = calc().v(sh, ref); return v == null || v instanceof FX.Err ? '' : (typeof v === 'number' ? numDe(v) : String(v)); };
+let saveT;
+function dirty() { CALC = null; if (!CUR) return; CUR.trip.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(saveTrip, 400); }
+function saveTrip() { if (CUR) return DB.put('trips', CUR.trip.id, CUR.trip).catch(e => toast('Speichern nicht möglich: ' + e.message)); }
+
+function tripName(t) {
+  const d = t.d; if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
+  return [d.art, d.ziel].filter(Boolean).join(' ') + (d.von ? ' ' + d.von.slice(0, 4) : '');
+}
+
+// ---------- Pfade lesen/schreiben (z. B. "ausgaben.2.gruppe") ----------
+function getP(obj, path) { return path.split('.').reduce((o, k) => o == null ? undefined : o[k], obj); }
+function setP(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
+
+// ---------- Bausteine für Formulare ----------
+const UI = {
+  q(label, why, body, opt) { return `<div class="q${opt && opt.cls ? ' ' + opt.cls : ''}">${label ? `<span class="ql">${label}</span>` : ''}${why ? `<span class="why">${why}</span>` : ''}${body}</div>`; },
+  text(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="text" data-b="${path}" value="${esc(v)}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''} class="${o.cls || 'w-l'}"${o.list ? ` list="${o.list}"` : ''}${o.live ? ' data-live-in' : ''}>`; },
+  num(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="text" inputmode="decimal" data-b="${path}" data-t="num" value="${esc(numDe(v))}" class="num ${o.cls || ''}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''} data-live-in>`; },
+  date(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="date" data-b="${path}" value="${esc(v || '')}"${o.min ? ` min="${o.min}"` : ''}>`; },
+  time(path) { const v = getP(CUR.trip.d, path); return `<input type="time" data-b="${path}" value="${esc(v || '')}">`; },
+  sel(path, opts, o = {}) { const v = getP(CUR.trip.d, path) || ''; return `<select data-b="${path}" class="${o.cls || ''}"><option value="">${o.empty || 'bitte wählen'}</option>${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`; },
+  seg(path, opts) { const v = getP(CUR.trip.d, path); return `<div class="seg">${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<button type="button" data-set="${path}" data-val="${esc(val)}" class="${val === v ? 'on' : ''}">${esc(lab)}</button>`; }).join('')}</div>`; },
+  chips(path, opts) { const v = getP(CUR.trip.d, path); return `<div class="chips">${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<button type="button" class="chip${val === v ? ' on' : ''}" data-set="${path}" data-val="${esc(val)}">${esc(lab)}</button>`; }).join('')}</div>`; },
+  yn(path) { return UI.seg(path, [['ja', 'Ja'], ['nein', 'Nein']]); },
+  bool(path, label, small) { const v = !!getP(CUR.trip.d, path); return `<label class="check${v ? ' on' : ''}"><input type="checkbox" data-b="${path}" data-t="bool"${v ? ' checked' : ''}><span>${label}${small ? `<small>${small}</small>` : ''}</span></label>`; },
+  todo(key, label, small) { const v = CUR.trip.d.done[key]; return `<label class="check${v ? ' on' : ''}"><input type="checkbox" data-done="${key}"${v ? ' checked' : ''}><span>${label}${v ? ` <span class="badge ok">erledigt ${fmtDate(v)}</span>` : ''}${small ? `<small>${small}</small>` : ''}</span></label>`; },
+  f(label, body) { return `<label class="f"><span>${label}</span>${body}</label>`; },
+  msg(kind, html) { return html ? `<div class="msg ${kind}">${ICON[kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'warn']}<div>${html}</div></div>` : ''; },
+  live(sh, ref, fmt) { return `<span data-live="${sh}!${ref}" data-fmt="${fmt || ''}">${fmtLive(V(sh, ref), fmt)}</span>`; },
+  excel(list) { // Hinweise der Excel-Datei (rote Meldungen) anzeigen
+    const out = []; for (const [sh, ref] of list) { const v = V(sh, ref); if (v && typeof v === 'string' && v.trim()) out.push(v.trim()); }
+    return out.length ? UI.msg('warn', '<b>Hinweis aus der Excel-Datei:</b> ' + out.map(esc).join('<br>')) : '';
+  },
+  orig(row) { const t = checklistText(row); return t ? `<div class="orig">Checkliste: ${esc(t)}</div>` : ''; },
+  letter(title, body, id) {
+    body = String(body || '').replace(/MIttag/g, 'Mittag').replace(/veranllassen/g, 'veranlassen');
+    return `<div class="lhead"><b>${title}</b><button class="btn sm" data-act="copy" data-src="${id}">${ICON.copy}Kopieren</button></div><div class="letter" id="${id}">${esc(body)}</div>`;
+  },
+};
+function fmtLive(v, fmt) { if (v instanceof FX.Err) return '–'; if (fmt === 'eur') return eur(v); if (fmt === 'int') return isNum(v) ? String(Math.round(v)) : '–'; return v == null ? '' : esc(typeof v === 'number' ? numDe(v) : v); }
+function checklistText(rows) { if (!CUR) return ''; const cs = CUR.book.cells.Checkliste; if (!cs) return ''; return [].concat(rows).map(r => { const [col, a, b] = r; const out = []; for (let i = a; i <= (b || a); i++) { const c = cs.get(col + i); if (c && c.v) out.push(String(c.v).trim()); } return out.join(' '); }).join(' ').replace(/\s+/g, ' ').trim(); }
+
+// ---------- Ereignisse ----------
+function bindMain() {
+  const main = $('#main');
+  main.addEventListener('input', e => { const el = e.target.closest('[data-b]'); if (!el || el.type === 'checkbox' || el.tagName === 'SELECT') return; setFromEl(el); if (el.hasAttribute('data-live-in')) updateLive(); });
+  main.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('[data-done]')) { CUR.trip.d.done[el.dataset.done] = el.checked ? todayIso() : undefined; if (!el.checked) delete CUR.trip.d.done[el.dataset.done]; dirty(); render(); return; }
+    if (el.matches('[data-b]')) { setFromEl(el); if (el.tagName === 'INPUT' && /^(text|email|tel|number)$/.test(el.type)) { updateLive(); scheduleRender(); } else render(); }
+  });
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  document.addEventListener('pointerup', () => { pointerDown = false; if (pendingRender) setTimeout(() => { if (pendingRender) { pendingRender = false; render(); } }, 0); }, true);
+  main.addEventListener('click', e => {
+    const s = e.target.closest('[data-set]'); if (s) { const cur = getP(CUR.trip.d, s.dataset.set); const val = s.dataset.val; setP(CUR.trip.d, s.dataset.set, s.hasAttribute('data-toggle') && cur === val ? '' : val); dirty(); render(); return; }
+    const a = e.target.closest('[data-act]'); if (a && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); return; }
+    const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+    const p = e.target.closest('[data-phase]'); if (p) { openPhase(p.dataset.phase); return; }
+  });
+}
+let pointerDown = false, pendingRender = false;
+function scheduleRender() { pendingRender = true; if (!pointerDown) setTimeout(() => { if (pendingRender) render(); }, 0); }
+function setFromEl(el) {
+  const t = el.dataset.t; let v;
+  if (t === 'num') v = parseDe(el.value); else if (t === 'bool') v = el.checked; else v = el.value;
+  setP(CUR.trip.d, el.dataset.b, v); dirty();
+}
+function updateLive() {
+  CALC = null;
+  $$('[data-live]').forEach(el => { const [sh, ref] = el.dataset.live.split('!'); el.innerHTML = fmtLive(V(sh, ref), el.dataset.fmt); });
+  $$('[data-livefn]').forEach(el => { const f = LIVE[el.dataset.livefn]; if (f) el.innerHTML = f(); });
+}
+const LIVE = {};
+const ACT = {};
+
+// ---------- Navigation ----------
+function go(stepId) { const st = STEPS.find(s => s.id === stepId); if (!st) return; VIEW = { phase: st.phase, step: st.id }; render(); window.scrollTo({ top: 0 }); }
+function openPhase(ph) { if (ph === 'cockpit') { VIEW = { phase: 'cockpit' }; render(); return; } const list = STEPS.filter(s => s.phase === +ph); const firstOpen = list.find(s => status(s) !== 'done') || list[0]; VIEW = { phase: +ph, step: firstOpen.id }; render(); window.scrollTo({ top: 0 }); }
+function status(st) { try { return st.status ? st.status(CUR.trip.d) : ''; } catch (e) { return ''; } }
+
+function render() {
+  pendingRender = false;
+  const keepFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.b : null;
+  const sy = window.scrollY;
+  $('#topTrip').classList.toggle('hide', !CUR);
+  $('#exportBtn').classList.toggle('hide', !CUR);
+  if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
+  $('#tripTitle').textContent = tripName(CUR.trip);
+  const d = CUR.trip.d;
+  const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
+  let h = `<nav class="phases">${phases.map(([k, l]) => { const list = STEPS.filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
+    return `<button data-phase="${k}" class="${VIEW.phase === k ? 'active' : ''}">${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}${l}</button>`; }).join('')}</nav>`;
+  if (VIEW.phase === 'cockpit') h += renderCockpit();
+  else {
+    const list = STEPS.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
+    const all = STEPS.indexOf(st), prev = STEPS[all - 1], next = STEPS[all + 1];
+    let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
+    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
+      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${st.intro}</p>` : ''}</div></div>
+      ${body}
+      <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
+  }
+  $('#main').innerHTML = h;
+  window.scrollTo(0, sy);
+  const act = $('.steps button.active'); if (act && act.parentElement.scrollWidth > act.parentElement.clientWidth) act.parentElement.scrollLeft = act.offsetLeft - 20;
+  if (keepFocus) { const el = $(`[data-b="${CSS.escape(keepFocus)}"]`); if (el && el.type !== 'checkbox') { el.focus({ preventScroll: true }); } }
+}
+
+// ---------- Startseite ----------
+async function renderHome() {
+  CUR = null; CALC = null; $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
+  const trips = (await DB.all('trips')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const hasVorlage = !!(await DB.get('files', 'vorlage'));
+  let h = `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
+  <div class="grid g2" style="margin-bottom:24px">
+    <div class="drop" id="drop" data-act="pick"><svg class="hi" style="width:30px;height:30px;color:var(--ui)" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg><b>Planungsdatei öffnen</b><span class="muted small">Excel-Datei (Schulfahrtentool) hierher ziehen oder antippen.<br>Auch eine schon ausgefüllte Datei oder eine Sicherung (.fahrt) lässt sich öffnen.</span></div>
+    <div class="card"><h2>Neue Fahrt ohne Datei</h2><p class="muted small just">${hasVorlage ? 'Auf diesem Gerät ist eine leere Vorlage gespeichert. Damit lässt sich sofort eine neue Fahrt anlegen.' : 'Sobald einmal eine leere Planungsdatei geöffnet wurde, merkt sich die App diese Vorlage. Danach lassen sich neue Fahrten auch ohne Datei anlegen.'}</p>
+    <button class="btn${hasVorlage ? ' primary' : ''}" data-act="newFromVorlage"${hasVorlage ? '' : ' disabled'}>${ICON.plus}Neue Fahrt anlegen</button></div>
+  </div>`;
+  if (trips.length) {
+    h += `<div class="trips">${trips.map(t => { const p = progress(t.d);
+      return `<div class="card trip" data-act="open" data-id="${t.id}"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${esc(tripName(t))}</h2><button class="x" data-act="delTrip" data-id="${t.id}" title="Fahrt löschen">${ICON.trash}</button></div>
+      <div class="muted small">${t.d.von ? fmtDate(t.d.von) + (t.d.bis && t.d.bis !== t.d.von ? ' – ' + fmtDate(t.d.bis) : '') : 'Datum noch offen'}${t.d.klassen ? ' · ' + esc(t.d.klassen) : ''}</div>
+      <div class="phbars">${p.map((x, i) => `<div><div class="bar"><i style="width:${Math.round(x * 100)}%"></i></div>${['Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][i]}</div>`).join('')}</div>
+      <div class="muted tiny">Datei: ${esc(t.fileName || '–')} · zuletzt geändert ${new Date(t.updated || t.created).toLocaleDateString('de-DE')}</div></div>`; }).join('')}</div>`;
+  } else h += `<div class="card"><h2>So geht’s</h2><ol class="just" style="margin:8px 0 0;padding-left:20px;line-height:1.7">
+    <li>Die Planungsdatei der Fahrt öffnen (die Excel-Datei aus dem Fahrtenordner).</li>
+    <li>Der Assistent stellt die Fragen der Reihe nach und rechnet sofort mit den Formeln der Datei.</li>
+    <li>Elternbriefe zum Kopieren für IServ, Einverständniserklärung zum Drucken.</li>
+    <li>„Excel speichern“ liefert genau diese Datei zurück – ausgefüllt. Excel rechnet beim Öffnen alles neu.</li></ol></div>`;
+  $('#main').innerHTML = h;
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+}
+function progress(d) { return [1, 2, 3, 4].map(ph => { const list = STEPS.filter(s => s.phase === ph); if (!list.length) return 0; const saved = CUR; return list.filter(s => { try { return s.status && s.status(d) === 'done'; } catch (e) { return false; } }).length / list.length; }); }
+
+// ---------- Dateien öffnen ----------
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
+async function openFile(f) {
+  try {
+    const buf = await f.arrayBuffer();
+    if (/\.fahrt$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) return restoreBackup(buf);
+    const book = await XL.load(buf);
+    if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
+    const ver = (book.cells.Checkliste && book.cells.Checkliste.get('E2') || {}).v || '';
+    const d = MODEL.readState(book);
+    const empty = !d.ziel && !d.art && !d.schueler.length && !d.ausgaben.length;
+    if (empty) await DB.put('files', 'vorlage', buf);
+    const trip = { id: MODEL.uid(), fileName: f.name, version: ver, created: Date.now(), updated: Date.now(), d };
+    await DB.put('files', trip.id, buf); await DB.put('trips', trip.id, trip);
+    await openTrip(trip.id);
+    if (ver && !/2\.1/.test(ver)) dialog(`<h2>Andere Version der Vorlage</h2><p class="just">Die App kennt die Vorlage „Version 2.1“. Diese Datei meldet „${esc(ver)}“. Die App rechnet trotzdem mit den Formeln dieser Datei; bitte die gespeicherte Excel-Datei aber besonders sorgfältig prüfen.</p>`);
+    else toast(empty ? 'Leere Planungsdatei geöffnet – Vorlage auf diesem Gerät gemerkt' : 'Ausgefüllte Datei eingelesen');
+  } catch (e) { console.error(e); dialog(`<h2>Datei nicht lesbar</h2><p>${esc(e.message)}</p>`); }
+}
+async function openTrip(id) {
+  const trip = await DB.get('trips', id), buf = await DB.get('files', id);
+  if (!trip || !buf) { toast('Fahrt nicht gefunden'); return; }
+  const book = await XL.load(buf);
+  trip.d = Object.assign(MODEL.blank(), trip.d);
+  CUR = { trip, book }; CALC = null;
+  VIEW = { phase: 'cockpit' }; render(); window.scrollTo({ top: 0 });
+}
+
+// ---------- Excel speichern ----------
+function download(bytes, name, type) {
+  const blob = new Blob([bytes], { type: type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+async function exportExcel(extra, name) {
+  const d = CUR.trip.d; CALC = null;
+  const c = MODEL.calc(CUR.book, d, extra);
+  const bytes = await XL.write(CUR.book, c.edits);
+  download(bytes, name || CUR.trip.fileName || (tripName(CUR.trip) + '.xlsx'));
+  if (!extra) { d.done.lastExport = todayIso(); dirty(); }
+  toast('Excel-Datei gespeichert. Excel rechnet beim Öffnen alles neu.', 4000);
+}
+ACT.export = () => exportExcel();
+$('#exportBtn').onclick = () => exportExcel();
+ACT.pick = () => $('#fileIn').click();
+ACT.open = (el, e) => { if (e.target.closest('[data-act="delTrip"]')) return; openTrip(el.dataset.id); };
+ACT.delTrip = async (el, e) => { e.stopPropagation(); const t = await DB.get('trips', el.dataset.id);
+  dialog(`<h2>Fahrt löschen?</h2><p>„${esc(tripName(t))}“ wird mit allen Angaben von diesem Gerät gelöscht. Die Excel-Datei im Fahrtenordner bleibt unberührt.</p><div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="delOk">Löschen</button></div>`);
+  $('#delOk').onclick = async () => { await DB.del('trips', t.id); await DB.del('files', t.id); $('#dlg').close(); renderHome(); toast('Fahrt gelöscht'); }; };
+ACT.newFromVorlage = async () => { const buf = await DB.get('files', 'vorlage'); if (!buf) return; const trip = { id: MODEL.uid(), fileName: 'Planungsdatei.xlsx', version: '', created: Date.now(), updated: Date.now(), d: MODEL.blank() };
+  await DB.put('files', trip.id, buf); await DB.put('trips', trip.id, trip); await openTrip(trip.id); toast('Neue Fahrt angelegt. Den Dateinamen vergibt die App beim Speichern.'); };
+ACT.copy = async (el) => { const src = document.getElementById(el.dataset.src); const t = src ? src.innerText : (el.dataset.text || ''); try { await navigator.clipboard.writeText(t); toast('Kopiert'); } catch (e) { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); toast('Kopiert'); } };
+
+// ---------- Sicherung (.fahrt) ----------
+ACT.backup = async () => { const buf = await DB.get('files', CUR.trip.id); const b64 = btoa(Array.from(new Uint8Array(buf), c => String.fromCharCode(c)).join(''));
+  download(JSON.stringify({ app: 'Fahrten-Manager', v: 1, trip: CUR.trip, file: b64 }), tripName(CUR.trip).replace(/[^\wäöüÄÖÜß .-]/g, '') + '.fahrt', 'application/json'); toast('Sicherung gespeichert'); };
+async function restoreBackup(buf) {
+  const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app !== 'Fahrten-Manager') throw new Error('Keine Sicherung des Fahrten-Managers');
+  const bin = atob(j.file), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const trip = j.trip; const exists = await DB.get('trips', trip.id); if (exists) trip.id = MODEL.uid();
+  await DB.put('files', trip.id, u.buffer); await DB.put('trips', trip.id, trip); await openTrip(trip.id); toast('Sicherung wiederhergestellt');
+}
+ACT.reimport = () => { dialog(`<h2>Excel-Datei neu einlesen</h2><p class="just">Liest eine (z. B. in Excel geänderte) Planungsdatei dieser Fahrt neu ein. Alle Angaben in der App werden durch die Werte aus der Datei ersetzt; die Häkchen „erledigt“ bleiben erhalten.</p><div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="reOk">Datei wählen …</button></div>`);
+  $('#reOk').onclick = () => { $('#dlg').close(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const buf = await f.arrayBuffer(); const book = await XL.load(buf); const d = MODEL.readState(book); d.done = CUR.trip.d.done; CUR.trip.d = d; CUR.trip.fileName = f.name; CUR.book = book; await DB.put('files', CUR.trip.id, buf); dirty(); render(); toast('Datei neu eingelesen'); }; inp.click(); }; };
+
+// ---------- Hilfe ----------
+$('#helpBtn').onclick = () => dialog(`<h2>Hilfe</h2>
+<p class="just"><b>Wie arbeitet die App?</b> Sie öffnet die Excel-Planungsdatei (Schulfahrtentool) und fragt alles ab, was dort in die grünen Felder gehört – verständlich formuliert und in der richtigen Reihenfolge. Gerechnet wird mit den Formeln aus der Datei selbst; die Ergebnisse stimmen deshalb mit Excel überein.</p>
+<p class="just"><b>Excel speichern</b> schreibt die Angaben in genau die Eingabezellen der Originaldatei. Formeln, Blattschutz, Auswahllisten und Layout bleiben unverändert. Excel rechnet beim Öffnen neu (die Vorschau im Finder/auf dem iPad zeigt evtl. noch alte Zwischenwerte).</p>
+<p class="just"><b>Daten:</b> Alles bleibt lokal auf diesem Gerät (Browser-Speicher). Zum Wechsel auf ein anderes Gerät: Excel speichern und dort öffnen, oder unter „Übersicht“ eine Sicherung (.fahrt) anlegen.</p>
+<p class="just"><b>Reihenfolge:</b> Die Schritte folgen der Checkliste der Datei. Häkchen bei „erledigt“ helfen beim Überblick, sind aber freiwillig.</p>
+<p class="muted small">Version ${(VERSION_FALLBACK / 100).toFixed(2)}</p>`);
+$('#brand').onclick = () => { if (CUR) { saveTrip(); } VIEW = { phase: 'home' }; renderHome(); };
+$('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
+
+// ---------- Update-Hinweis (wie im Classroom-Manager) ----------
+(() => {
+  if (location.protocol === 'file:') return;
+  const mine = VERSION_FALLBACK, lbl = n => (n / 100).toFixed(2); let last = 0;
+  async function remote() { const r = await fetch('sw.js?update-check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 0; const m = /VERSION\s*=\s*(\d+)/.exec(await r.text()); return m ? +m[1] : 0; }
+  async function update() { try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch (e) {} setTimeout(() => location.reload(), 800); }
+  async function check() {
+    if (document.visibilityState !== 'visible' || Date.now() - last < 60000) return; last = Date.now();
+    try { const n = await remote(); if (!n || n <= mine || sessionStorage.getItem('fm-later') === String(n) || $('.cu-banner')) return;
+      const bar = document.createElement('div'); bar.className = 'cu-banner'; bar.innerHTML = `<span>Neue <b>Version ${lbl(n)}</b> verfügbar (installiert: ${lbl(mine)}). Deine Daten bleiben erhalten.</span><span class="flex"><button class="cu-now">Jetzt aktualisieren</button><button class="cu-later">Später</button></span>`;
+      bar.querySelector('.cu-now').onclick = () => { saveTrip(); update(); }; bar.querySelector('.cu-later').onclick = () => { sessionStorage.setItem('fm-later', String(n)); bar.remove(); };
+      $('header.top').after(bar); } catch (e) {}
+  }
+  setTimeout(check, 4000); setInterval(check, 30 * 60000); document.addEventListener('visibilitychange', check);
+})();

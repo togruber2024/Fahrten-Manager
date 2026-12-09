@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fahrten-Manager</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="app-icon-192.png">
+<link rel="apple-touch-icon" href="app-icon-180.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fahrten-Manager">
+<style>
+:root{
+  color-scheme:light;
+  --ui:#2f5f9b;--ui-dark:#244c80;--ui-bg:#f6f8fc;--ui-pale:#eaf0fa;--ui-line:#dce3ef;
+  --page:var(--ui-bg);--surface:#fff;--surface-2:#f1f3f7;--ink:#191919;--ink-2:#5f6670;--ink-3:#8a9099;
+  --border:rgba(11,11,11,.10);--ctl:#d7dfed;--grid:#e7e9ee;
+  --good:#1f7a45;--good-bg:#eaf6ef;--warn:#9a5b00;--warn-bg:#fff4e0;--bad:#c22f30;--bad-bg:#fdecec;
+  --radius:12px;--shadow:0 1px 2px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--surface-2:#232323;--ink:#efefef;--ink-2:#a3a3a3;--ink-3:#7a7a7a;--border:rgba(255,255,255,.10);--ctl:rgba(255,255,255,.16);--grid:#2c2c2c;--ui-pale:#18263a;--ui-line:#2a3a52;--good:#53c556;--good-bg:#132519;--warn:#f0b54a;--warn-bg:#2b2112;--bad:#eb6263;--bad-bg:#2c1515}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--ui)}
+header.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--border)}
+.top-inner{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 20px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+.brand img{width:32px;height:32px;border-radius:8px;flex:none}
+.brand-title{font-weight:650;font-size:16px;white-space:nowrap}
+.brand-title .ver{font-weight:500;font-size:12px;color:var(--ink-3);margin-left:4px}
+.brand-sub{margin:0;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.top-trip{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--border)}
+.top-trip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+.hi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:10px;background:var(--surface);cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--ui);border-color:transparent;color:#fff}
+.btn.primary:hover{background:var(--ui-dark)}
+.btn.ghost{border-color:transparent;background:none;color:var(--ui)}
+.btn.sm{height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn.icon{width:40px;padding:0}
+.btn.danger{color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:default}
+main{max-width:1320px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:24px;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 4px;font-weight:620}
+h3{font-size:15px;margin:18px 0 8px;font-weight:620}
+p{margin:0 0 10px}
+.sub{color:var(--ink-2);margin:0 0 18px}
+.muted{color:var(--ink-2)}.small{font-size:13px}.tiny{font-size:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);min-width:0}
+.grid{display:grid;gap:24px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Phasen-Reiter */
+nav.phases{display:flex;gap:4px;margin:0 0 20px;overflow-x:auto;scrollbar-width:none}
+nav.phases button{display:flex;align-items:center;gap:8px;border:1px solid transparent;background:none;border-radius:10px;padding:8px 14px;cursor:pointer;color:var(--ink-2);white-space:nowrap}
+nav.phases button:hover{background:var(--surface);color:var(--ink)}
+nav.phases button.active{background:var(--surface);border-color:var(--border);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.pnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2);font-size:12px;font-weight:650;color:var(--ink-2)}
+.active .pnum{background:var(--ui);color:#fff}
+.pnum.ok{background:var(--good);color:#fff}
+/* Assistent */
+.wiz{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.wiz{grid-template-columns:1fr;gap:12px}.steps{position:static!important;display:flex;overflow-x:auto;gap:4px;padding:6px;scrollbar-width:none}.steps button{display:flex;width:auto;flex:none;white-space:nowrap;padding:7px 10px}.steps .st small{display:none}}
+.steps{position:sticky;top:84px;padding:10px}
+.steps button{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:9px;padding:9px 10px;cursor:pointer;color:var(--ink)}
+.steps button:hover{background:var(--surface-2)}
+.steps button.active{background:var(--ui-pale);font-weight:600}
+.sdot{width:22px;height:22px;border-radius:50%;border:2px solid var(--ctl);display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.sdot.done{background:var(--good);border-color:var(--good)}
+.sdot.warn{border-color:#d9922b}
+.steps .st small{display:block;font-weight:400;color:var(--ink-3);font-size:12px}
+.stepcard{padding:24px 26px}
+.stephead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.stepfoot{display:flex;justify-content:space-between;gap:10px;margin-top:26px;padding-top:16px;border-top:1px solid var(--grid)}
+/* Fragen */
+.q{padding:14px 0;border-bottom:1px solid var(--grid)}
+.q:last-child{border-bottom:0}
+.q>label,.q .ql{display:block;font-weight:600;margin-bottom:6px}
+.q .why{display:block;font-weight:400;color:var(--ink-2);font-size:13px;margin:-2px 0 8px;text-align:justify}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.row>.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.row>.f>span{font-size:13px;color:var(--ink-2)}
+input[type=text],input[type=number],input[type=date],input[type=time],input[type=email],input[type=tel],select,textarea{height:40px;border:1px solid var(--ctl);border-radius:10px;padding:0 12px;background:var(--surface);min-width:0}
+textarea{height:auto;padding:10px 12px;line-height:1.45;width:100%;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--ui) 40%,transparent);outline-offset:0;border-color:var(--ui)}
+input.num{text-align:right;width:120px;font-variant-numeric:tabular-nums}
+input.w-s{width:90px}input.w-m{width:200px}input.w-l{width:320px;max-width:100%}
+select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23718096' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.seg{display:inline-flex;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:var(--surface);padding:0 14px;height:38px;cursor:pointer;color:var(--ink-2)}
+.seg button+button{border-left:1px solid var(--ctl)}
+.seg button.on{background:var(--ui);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--ctl);background:var(--surface);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--ink-2)}
+.chip.on{background:var(--ui);border-color:var(--ui);color:#fff}
+.chip:hover:not(.on){color:var(--ink);background:var(--surface-2)}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ctl);border-radius:10px;cursor:pointer;margin:8px 0;background:var(--surface)}
+.check input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--ui)}
+.check.on{background:var(--good-bg);border-color:color-mix(in srgb,var(--good) 35%,transparent)}
+.check small{display:block;color:var(--ink-2);font-size:12.5px}
+.msg{display:flex;gap:10px;padding:10px 12px;border-radius:10px;margin:8px 0;font-size:14px;align-items:flex-start}
+.msg .hi{margin-top:2px}
+.msg.info{background:var(--ui-pale);color:var(--ink)}
+.msg.ok{background:var(--good-bg);color:var(--good)}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.orig{font-size:12.5px;color:var(--ink-3);margin-top:4px}
+/* Kennzahlen */
+.kpi{padding:16px}
+.kpi .l{font-size:12.5px;color:var(--ink-2)}
+.kpi .v{font-size:24px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .d{font-size:12.5px;color:var(--ink-2)}
+.good{color:var(--good)}.bad{color:var(--bad)}.warnc{color:var(--warn)}
+/* Tabellen */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--grid);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 8px;border-bottom:1px solid var(--grid);text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--ink-2);font-size:12.5px;background:var(--surface-2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input[type=text],td select,td input[type=date]{height:34px;border-radius:8px;width:100%}
+td input.num{width:96px}
+tr.sum td{font-weight:650;background:var(--surface-2)}
+.x{border:0;background:none;color:var(--ink-3);cursor:pointer;font-size:18px;line-height:1;padding:4px 8px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bad-bg)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.badge.ok{background:var(--good-bg);color:var(--good)}.badge.warn{background:var(--warn-bg);color:var(--warn)}.badge.bad{background:var(--bad-bg);color:var(--bad)}
+/* Brief */
+.letter{white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--grid);border-radius:10px;padding:16px 18px;font-size:14px;line-height:1.55;max-height:520px;overflow:auto;text-align:left}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px}
+/* Startseite */
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--ctl);border-radius:14px;padding:30px;background:var(--surface);cursor:pointer;text-align:center}
+.drop.over{border-color:var(--ui);background:var(--ui-pale)}
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px}
+.trip{cursor:pointer;display:flex;flex-direction:column;gap:10px}
+.trip:hover{border-color:var(--ui-line)}
+.bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}.bar>i{display:block;height:100%;background:var(--ui);border-radius:4px}
+.phbars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.phbars div{font-size:11.5px;color:var(--ink-3)}
+.next{border-left:4px solid var(--ui)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:80;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1}
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--ink);padding:24px;width:min(560px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlgx{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.hide{display:none!important}
+.just{text-align:justify}
+.cu-banner{position:sticky;top:61px;z-index:29;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:9px 16px;background:#eaf2fc;color:#173a66;border-bottom:1px solid #c6dbf5;font-size:14px}
+@media (prefers-color-scheme:dark){.cu-banner{background:#13243a;color:#cfe2fb;border-color:#24426a}}
+.cu-banner button{height:32px;border-radius:8px;border:1px solid #9cbbe3;background:#fff;color:#173a66;padding:0 12px;cursor:pointer}
+@media (max-width:700px){.brand-sub,.brand-title .ver{display:none}.top-inner{padding:8px 12px;gap:8px}.top-trip{padding-left:8px}.btn .lbl{display:none}main{padding:16px 12px 80px}.stepcard{padding:18px 16px}}
+/* Druck: Einverständniserklärung */
+#print{display:none}
+@media print{
+  body>*:not(#print){display:none!important}
+  #print{display:block;color:#000;font:10.5pt/1.35 Arial,Helvetica,sans-serif}
+  @page{size:A4 portrait;margin:14mm 16mm}
+  .pg{page-break-after:always}.pg:last-child{page-break-after:auto}
+  .ph{font-size:9pt;line-height:1.3}.ph b{font-size:11pt}
+  .pt{font-size:13pt;font-weight:700;margin:14px 0 2px}.pt2{font-weight:700;margin:0 0 6px}
+  .ps{font-weight:700;margin:12px 0 4px;border-bottom:1px solid #000}
+  .pl{border-bottom:1px solid #000;height:22px;margin:4px 0}.plc{font-size:8pt;color:#333}
+  .pj{text-align:justify;white-space:pre-wrap}
+  .p2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .pbox{display:flex;gap:8px;margin:5px 0}.pbox i{display:inline-block;width:11px;height:11px;border:1px solid #000;border-radius:50%;flex:none;margin-top:2px}
+  .pfoot{text-align:right;font-size:8pt;margin-top:8px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <button class="brand" id="brand" title="Meine Fahrten"><img src="app-icon-180.png" alt=""><span><span class="brand-title">Fahrten-Manager <span class="ver" id="appVer"></span></span><p class="brand-sub">Die lokale Schulfahrtenplanung</p></span></button>
+  <div class="top-trip hide" id="topTrip"><b id="tripTitle"></b></div>
+  <div class="spacer"></div>
+  <button class="btn icon" id="helpBtn" title="Hilfe" aria-label="Hilfe"><svg class="hi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.8"/><path d="M12 17.2h.01"/></svg></button>
+  <button class="btn primary hide" id="exportBtn" title="Ausgefüllte Excel-Datei speichern"><svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Excel speichern</span></button>
+</div></header>
+<main id="main"></main>
+<input type="file" id="fileIn" accept=".xlsx,.fahrt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
+<dialog id="dlg"><button class="dlgx" onclick="this.closest('dialog').close()" aria-label="Schließen">✕</button><div id="dlgBody"></div></dialog>
+<div class="toast" id="toast"></div>
+<div id="print"></div>
+<script src="jszip.min.js"></script>
+<script>
+// ---------- Kleine Formel-Engine: rechnet die Formeln der Vorlage nach ----------
+// So zeigt die App dieselben Ergebnisse und Texte wie Excel (Kosten, Raten, Elternbriefe, Hinweise).
+const FX = (() => {
+  class Err { constructor(e) { this.e = e; } toString() { return this.e; } }
+  const ERR = { na: new Err('#NV'), val: new Err('#WERT!'), div: new Err('#DIV/0!'), ref: new Err('#BEZUG!'), num: new Err('#ZAHL!') };
+  class Arr { constructor(rows, cols, data) { this.rows = rows; this.cols = cols; this.data = data; } at(i, j) { return this.data[(this.rows === 1 ? 0 : i) * this.cols + (this.cols === 1 ? 0 : j)]; } }
+
+  // ---- Tokenizer ----
+  const REF_RE = /^(?:(?:'((?:[^']|'')+)'|([A-Za-z_À-ɏ][\w.À-ɏ-]*))!)?(\$?)([A-Z]{1,3})(\$?)(\d+)/;
+  function tokenize(src) {
+    const out = []; let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '"') { let j = i + 1, s = ''; for (;;) { if (j >= src.length) break; if (src[j] === '"') { if (src[j + 1] === '"') { s += '"'; j += 2; continue; } j++; break; } s += src[j++]; } out.push({ t: 'str', v: s, raw: src.slice(i, j) }); i = j; continue; }
+      if (ch === '#') { const m = /^#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA)/.exec(src.slice(i)); if (m) { out.push({ t: 'err', v: m[0], raw: m[0] }); i += m[0].length; continue; } }
+      const rest = src.slice(i);
+      let m = REF_RE.exec(rest);
+      if (m && !/[\w.(]/.test(rest[m[0].length] || '') ) {
+        out.push({ t: 'ref', sheet: m[1] != null ? m[1].replace(/''/g, "'") : (m[2] || null), qs: m[1] != null, ca: !!m[3], c: m[4], ra: !!m[5], r: +m[6], raw: m[0] }); i += m[0].length; continue;
+      }
+      m = /^(?:_xlfn\.)?(?:_xlws\.)?[A-Za-z][A-Za-z0-9.]*(?=\s*\()/.exec(rest);
+      if (m) { out.push({ t: 'fn', v: m[0].replace(/^_xlfn\./, '').replace(/^_xlws\./, '').toUpperCase(), raw: m[0] }); i += m[0].length; continue; }
+      m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
+      if (m) { out.push({ t: 'num', v: parseFloat(m[0]), raw: m[0] }); i += m[0].length; continue; }
+      m = /^(TRUE|FALSE)\b/i.exec(rest);
+      if (m) { out.push({ t: 'bool', v: m[1].toUpperCase() === 'TRUE', raw: m[0] }); i += m[0].length; continue; }
+      m = /^(<>|<=|>=|[-+*/^&=<>(),;:{}%!])/.exec(rest);
+      if (m) { out.push({ t: 'op', v: m[0], raw: m[0] }); i += m[0].length; continue; }
+      m = /^[A-Za-z_][\w.]*/.exec(rest);
+      if (m) { out.push({ t: 'name', v: m[0], raw: m[0] }); i += m[0].length; continue; }
+      throw new Error('Formel nicht lesbar bei: ' + rest.slice(0, 20));
+    }
+    return out;
+  }
+
+  // Gemeinsame Formeln: relative Bezüge verschieben
+  function shift(src, dr, dc) {
+    if (!dr && !dc) return src;
+    return tokenize(src).map(t => {
+      if (t.t !== 'ref') return t.t === 'str' ? t.raw : t.raw;
+      const c = t.ca ? t.c : XLc(XLn(t.c) + dc), r = t.ra ? t.r : t.r + dr;
+      const sh = t.sheet != null ? (t.qs ? `'${t.sheet.replace(/'/g, "''")}'!` : t.sheet + '!') : '';
+      return sh + (t.ca ? '$' : '') + c + (t.ra ? '$' : '') + r;
+    }).join('');
+  }
+  function XLn(c) { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+  function XLc(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+
+  // ---- Parser ----
+  function parse(src) {
+    const tk = tokenize(src.replace(/^=/, '')); let p = 0;
+    const peek = () => tk[p], next = () => tk[p++];
+    const isOp = (v) => peek() && peek().t === 'op' && peek().v === v;
+    function expect(v) { const t = next(); if (!t || t.v !== v) throw new Error('Erwartet ' + v); }
+    function cmp() { let a = cat(); while (peek() && peek().t === 'op' && ['=', '<>', '<', '>', '<=', '>='].includes(peek().v)) { const op = next().v; a = { k: 'bin', op, a, b: cat() }; } return a; }
+    function cat() { let a = add(); while (isOp('&')) { next(); a = { k: 'bin', op: '&', a, b: add() }; } return a; }
+    function add() { let a = mul(); while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) { const op = next().v; a = { k: 'bin', op, a, b: mul() }; } return a; }
+    function mul() { let a = pow(); while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) { const op = next().v; a = { k: 'bin', op, a, b: pow() }; } return a; }
+    function pow() { let a = unary(); while (isOp('^')) { next(); a = { k: 'bin', op: '^', a, b: unary() }; } return a; }
+    function unary() { if (isOp('-')) { next(); return { k: 'neg', a: unary() }; } if (isOp('+')) { next(); return unary(); } let a = prim(); while (isOp('%')) { next(); a = { k: 'bin', op: '/', a, b: { k: 'num', v: 100 } }; } return a; }
+    function prim() {
+      const t = next(); if (!t) throw new Error('Formel endet zu früh');
+      if (t.t === 'num') return { k: 'num', v: t.v };
+      if (t.t === 'str') return { k: 'str', v: t.v };
+      if (t.t === 'bool') return { k: 'bool', v: t.v };
+      if (t.t === 'err') return { k: 'err', v: t.v === '#REF!' ? ERR.ref : t.v === '#N/A' ? ERR.na : ERR.val };
+      if (t.t === 'ref') {
+        const n = { k: 'ref', sheet: t.sheet, c1: XLn(t.c), r1: t.r, c2: XLn(t.c), r2: t.r };
+        if (isOp(':') && tk[p + 1] && tk[p + 1].t === 'ref') { next(); const u = next(); n.c2 = XLn(u.c); n.r2 = u.r; }
+        return n;
+      }
+      if (t.t === 'fn') {
+        expect('('); const args = [];
+        if (isOp(')')) { next(); return { k: 'fn', name: t.v, args }; }
+        for (;;) {
+          if (isOp(',') || isOp(';')) { args.push({ k: 'missing' }); next(); continue; }
+          if (isOp(')')) { args.push({ k: 'missing' }); next(); break; }
+          args.push(cmp());
+          if (isOp(',') || isOp(';')) { next(); if (isOp(')')) { args.push({ k: 'missing' }); next(); break; } continue; }
+          expect(')'); break;
+        }
+        return { k: 'fn', name: t.v, args };
+      }
+      if (t.t === 'op' && t.v === '(') { const e = cmp(); expect(')'); return e; }
+      if (t.t === 'op' && t.v === '{') {
+        const rows = [[]];
+        for (;;) { const q = next(); if (!q) break; if (q.v === '}') break; if (q.v === ',') continue; if (q.v === ';') { rows.push([]); continue; }
+          if (q.t === 'op' && q.v === '-') { const n = next(); rows[rows.length - 1].push(-n.v); continue; }
+          rows[rows.length - 1].push(q.v); }
+        return { k: 'arr', v: new Arr(rows.length, rows[0].length, rows.flat()) };
+      }
+      throw new Error('Unerwartet: ' + t.raw);
+    }
+    const e = cmp(); if (p < tk.length) throw new Error('Rest in Formel: ' + tk.slice(p).map(t => t.raw).join(''));
+    return e;
+  }
+
+  // ---- Hilfen für Werte ----
+  const isEmpty = v => v == null;
+  function num(v) {
+    if (v instanceof Err) return v; if (v == null) return 0; if (typeof v === 'number') return v; if (typeof v === 'boolean') return v ? 1 : 0;
+    if (v instanceof Arr) return num(v.at(0, 0));
+    const s = String(v).trim(); if (s === '') return ERR.val; const n = Number(s.replace(',', '.')); return isNaN(n) ? ERR.val : n;
+  }
+  function str(v) {
+    if (v instanceof Arr) return str(v.at(0, 0)); if (v == null) return ''; if (typeof v === 'boolean') return v ? 'WAHR' : 'FALSCH';
+    if (typeof v === 'number') { const r = Math.round(v * 1e10) / 1e10; return String(r).replace('.', ','); } return String(v);
+  }
+  function bool(v) { if (v instanceof Arr) v = v.at(0, 0); if (v instanceof Err) return v; if (v == null) return false; if (typeof v === 'boolean') return v; if (typeof v === 'number') return v !== 0; const s = String(v).toUpperCase(); if (s === 'TRUE' || s === 'WAHR') return true; if (s === 'FALSE' || s === 'FALSCH') return false; return ERR.val; }
+  function compare(a, b) { // Excel-Vergleich: Zahlen < Texte < Wahrheitswerte
+    const ty = v => v == null ? 'e' : typeof v === 'number' ? 'n' : typeof v === 'boolean' ? 'b' : 's';
+    let ta = ty(a), tb = ty(b);
+    if (ta === 'e') { if (tb === 'e') return 0; a = tb === 's' ? '' : tb === 'b' ? false : 0; ta = tb; }
+    if (tb === 'e') { b = ta === 's' ? '' : ta === 'b' ? false : 0; tb = ta; }
+    if (ta !== tb) { const o = { n: 0, s: 1, b: 2 }; return o[ta] - o[tb]; }
+    if (ta === 's') { const x = a.toLowerCase(), y = b.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; }
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  function map2(a, b, f) {
+    if (a instanceof Arr || b instanceof Arr) {
+      const R = Math.max(a instanceof Arr ? a.rows : 1, b instanceof Arr ? b.rows : 1), C = Math.max(a instanceof Arr ? a.cols : 1, b instanceof Arr ? b.cols : 1), d = [];
+      for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) d.push(f(a instanceof Arr ? a.at(i, j) : a, b instanceof Arr ? b.at(i, j) : b));
+      return new Arr(R, C, d);
+    }
+    return f(a, b);
+  }
+  const flat = v => v instanceof Arr ? v.data : [v];
+  const firstErr = (...vs) => vs.find(v => v instanceof Err);
+
+  // ---- Datumsfunktionen (Excel-Seriennummern, 1900er System) ----
+  const EP = Date.UTC(1899, 11, 30);
+  const toD = n => new Date(EP + Math.floor(n) * 864e5);
+  const fromYMD = (y, m, d) => (Date.UTC(y, m - 1, d) - EP) / 864e5;
+  const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  function fmtNum(n, dec, grp) {
+    const neg = n < 0; let s = Math.abs(n).toFixed(dec); let [i, f] = s.split('.');
+    if (grp) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (neg && +s !== 0 ? '-' : '') + i + (dec ? ',' + f : '');
+  }
+  function TEXT(v, fmt) {
+    if (v instanceof Err) return v;
+    if (v == null) v = 0;
+    if (typeof v !== 'number') { const n = num(v); if (n instanceof Err) return str(v); v = n; }
+    const f = String(fmt);
+    if (/^[#0.,]+$/.test(f)) { const dec = (f.split(',')[1] || '').length; return fmtNum(v, dec, f.includes('.')); }
+    const d = toD(v); let Y = d.getUTCFullYear(), M = d.getUTCMonth() + 1, D = d.getUTCDate();
+    if (v >= 0 && v < 1) { Y = 1900; M = 1; D = 0; }
+    return f.replace(/TTTT|TT|T|MMMM|MM|M|JJJJ|JJ|YYYY|YY|DD|D/g, t => {
+      switch (t) {
+        case 'TTTT': return WD[d.getUTCDay()]; case 'TT': case 'DD': return String(D).padStart(2, '0'); case 'T': case 'D': return String(D);
+        case 'MMMM': return ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][M - 1];
+        case 'MM': return String(M).padStart(2, '0'); case 'M': return String(M);
+        case 'JJJJ': case 'YYYY': return String(Y); case 'JJ': case 'YY': return String(Y).slice(-2);
+      } return t;
+    });
+  }
+  function crit(c) { // COUNTIF-Kriterium in Testfunktion umwandeln
+    if (typeof c === 'number' || typeof c === 'boolean') return v => compare(v, c) === 0 && v != null;
+    const s = str(c); const m = /^(<>|<=|>=|<|>|=)?(.*)$/.exec(s); const op = m[1] || '=', rhs = m[2];
+    const n = rhs !== '' && !isNaN(Number(rhs.replace(',', '.'))) ? Number(rhs.replace(',', '.')) : null;
+    if (n != null) return v => { if (typeof v !== 'number') return op === '<>'; const r = compare(v, n); return op === '=' ? r === 0 : op === '<>' ? r !== 0 : op === '<' ? r < 0 : op === '>' ? r > 0 : op === '<=' ? r <= 0 : r >= 0; };
+    if (/[*?]/.test(rhs) && (op === '=' || op === '<>')) { const re = new RegExp('^' + rhs.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[\\s\\S]*').replace(/\?/g, '.') + '$', 'i'); return v => (v != null && re.test(str(v))) === (op === '='); }
+    if (op === '=') return v => rhs === '' ? (v == null || v === '') : (typeof v === 'string' && v.toLowerCase() === rhs.toLowerCase());
+    if (op === '<>') return v => rhs === '' ? !(v == null || v === '') : !(typeof v === 'string' && v.toLowerCase() === rhs.toLowerCase());
+    return v => { if (typeof v !== 'string') return false; const r = compare(v, rhs); return op === '<' ? r < 0 : op === '>' ? r > 0 : op === '<=' ? r <= 0 : r >= 0; };
+  }
+  const rnd = (x, d, mode) => { const f = Math.pow(10, d); const y = Math.abs(x) * f; const e = 1e-9; let r = mode === 'up' ? Math.ceil(y - e) : mode === 'down' ? Math.floor(y + e) : Math.floor(y + 0.5 + e); return Math.sign(x) * r / f; };
+
+  // ---- Auswerten ----
+  // ctx: { get(sheet, ref) -> {v, f} | undefined, sheet }
+  function evaluate(node, ctx) {
+    switch (node.k) {
+      case 'num': case 'str': case 'bool': return node.v;
+      case 'err': return node.v;
+      case 'missing': return null;
+      case 'arr': return node.v;
+      case 'ref': {
+        const sh = node.sheet || ctx.sheet;
+        if (node.c1 === node.c2 && node.r1 === node.r2) return ctx.value(sh, XLc(node.c1) + node.r1);
+        const R = node.r2 - node.r1 + 1, C = node.c2 - node.c1 + 1, d = [];
+        for (let r = node.r1; r <= node.r2; r++) for (let c = node.c1; c <= node.c2; c++) d.push(ctx.value(sh, XLc(c) + r));
+        return new Arr(R, C, d);
+      }
+      case 'neg': { const a = evaluate(node.a, ctx); return map2(a, 0, x => { const n = num(x); return n instanceof Err ? n : -n; }); }
+      case 'bin': {
+        const a = evaluate(node.a, ctx), b = evaluate(node.b, ctx), op = node.op;
+        return map2(a, b, (x, y) => {
+          if (x instanceof Err) return x; if (y instanceof Err) return y;
+          if (op === '&') return str(x) + str(y);
+          if (['=', '<>', '<', '>', '<=', '>='].includes(op)) { const r = compare(x, y); return op === '=' ? r === 0 : op === '<>' ? r !== 0 : op === '<' ? r < 0 : op === '>' ? r > 0 : op === '<=' ? r <= 0 : r >= 0; }
+          const p = num(x), q = num(y); if (p instanceof Err) return p; if (q instanceof Err) return q;
+          if (op === '+') return p + q; if (op === '-') return p - q; if (op === '*') return p * q; if (op === '/') return q === 0 ? ERR.div : p / q; if (op === '^') return Math.pow(p, q);
+          return ERR.val;
+        });
+      }
+      case 'fn': return call(node, ctx);
+    }
+    return ERR.val;
+  }
+  const scalar = v => v instanceof Arr ? v.at(0, 0) : v;
+  function call(node, ctx) {
+    const A = node.args, ev = i => evaluate(A[i], ctx), sv = i => scalar(ev(i));
+    switch (node.name) {
+      case 'IF': { const c = ev(0); if (c instanceof Arr) return map2(c, 0, x => { const b = bool(x); return b instanceof Err ? b : b ? (A.length > 1 ? sv(1) : true) : (A.length > 2 ? sv(2) : false); });
+        const b = bool(c); if (b instanceof Err) return b; if (b) return A.length > 1 ? (A[1].k === 'missing' ? 0 : ev(1)) : true; return A.length > 2 ? (A[2].k === 'missing' ? 0 : ev(2)) : false; }
+      case 'AND': case 'OR': { let res = node.name === 'AND'; for (let i = 0; i < A.length; i++) { for (const x of flat(ev(i))) { if (x == null) continue; const b = bool(x); if (b instanceof Err) return b; if (node.name === 'AND' && !b) res = false; if (node.name === 'OR' && b) res = true; } } return res; }
+      case 'NOT': { const b = bool(sv(0)); return b instanceof Err ? b : !b; }
+      case 'IFERROR': { const v = ev(0); if (v instanceof Arr) return map2(v, 0, x => x instanceof Err ? sv(1) : x); return v instanceof Err ? (A[1].k === 'missing' ? 0 : ev(1)) : v; }
+      case 'SUM': { let s = 0; for (let i = 0; i < A.length; i++) { const v = ev(i); if (v instanceof Arr || (A[i].k === 'ref' && !(v instanceof Err))) { if (!(v instanceof Arr)) { if (typeof v === 'number') s += v; continue; } for (const x of v.data) { if (x instanceof Err) return x; if (typeof x === 'number') s += x; } } else { if (v instanceof Err) return v; const n = num(v); if (n instanceof Err) return n; s += n; } } return s; }
+      case 'SUMPRODUCT': { const arrs = A.map((_, i) => ev(i)); const e = arrs.find(a => a instanceof Err); if (e) return e; const L = arrs[0] instanceof Arr ? arrs[0].data.length : 1; let s = 0; for (let k = 0; k < L; k++) { let p = 1; for (const a of arrs) { const x = a instanceof Arr ? a.data[k] : a; if (x instanceof Err) return x; p *= typeof x === 'number' ? x : typeof x === 'boolean' ? (A.length === 1 ? +x : 0) : 0; } s += p; } return s; }
+      case 'COUNTA': { let n = 0; for (let i = 0; i < A.length; i++) for (const x of flat(ev(i))) if (x != null && !(x === '' && false)) n++; return n; }
+      case 'COUNT': { let n = 0; for (let i = 0; i < A.length; i++) for (const x of flat(ev(i))) if (typeof x === 'number') n++; return n; }
+      case 'COUNTIF': { const rng = flat(ev(0)), c = ev(1); if (c instanceof Arr) return map2(c, 0, cc => { const t = crit(cc); return rng.filter(t).length; }); const t = crit(scalar(c)); return rng.filter(t).length; }
+      case 'COUNTIFS': { const pairs = []; for (let i = 0; i < A.length; i += 2) pairs.push([flat(ev(i)), crit(sv(i + 1))]); let n = 0; for (let k = 0; k < pairs[0][0].length; k++) if (pairs.every(([r, t]) => t(r[k]))) n++; return n; }
+      case 'TEXT': return TEXT(sv(0), str(sv(1)));
+      case 'DATE': { const y = num(sv(0)), m = num(sv(1)), d = num(sv(2)); const e = firstErr(y, m, d); if (e) return e; return fromYMD(y < 1900 ? y + 1900 : y, m, d); }
+      case 'YEAR': case 'MONTH': { const v = sv(0); if (v instanceof Err) return v; const n = num(v); if (n instanceof Err) return n; const d = toD(n); return node.name === 'YEAR' ? d.getUTCFullYear() : d.getUTCMonth() + 1; }
+      case 'DATEDIF': { const a = num(sv(0)), b = num(sv(1)), u = str(sv(2)).toUpperCase(); const e = firstErr(a, b); if (e) return e; if (a > b) return ERR.num;
+        if (u === 'D') return Math.floor(b) - Math.floor(a);
+        const x = toD(a), y = toD(b); let yrs = y.getUTCFullYear() - x.getUTCFullYear(); if (y.getUTCMonth() < x.getUTCMonth() || (y.getUTCMonth() === x.getUTCMonth() && y.getUTCDate() < x.getUTCDate())) yrs--;
+        if (u === 'Y') return yrs; let mo = (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + y.getUTCMonth() - x.getUTCMonth(); if (y.getUTCDate() < x.getUTCDate()) mo--; return mo; }
+      case 'WEEKDAY': { const n = num(sv(0)); if (n instanceof Err) return n; const t = A.length > 1 ? num(sv(1)) : 1; const wd = toD(n).getUTCDay(); return t === 2 ? (wd === 0 ? 7 : wd) : t === 3 ? (wd + 6) % 7 : wd + 1; }
+      case 'TODAY': { const d = new Date(); return fromYMD(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+      case 'ROUND': case 'ROUNDUP': case 'ROUNDDOWN': { const x = num(sv(0)), d = num(sv(1)); const e = firstErr(x, d); if (e) return e; return rnd(x, d, node.name === 'ROUNDUP' ? 'up' : node.name === 'ROUNDDOWN' ? 'down' : 'half'); }
+      case 'ABS': { const x = num(sv(0)); return x instanceof Err ? x : Math.abs(x); }
+      case 'ISBLANK': return sv(0) == null;
+      case 'XLOOKUP': { const key = sv(0), look = flat(ev(1)), ret = flat(ev(2)); if (key instanceof Err) return key; for (let k = 0; k < look.length; k++) if (look[k] != null && compare(look[k], key) === 0) return ret[k] == null ? 0 : ret[k]; return A.length > 3 ? sv(3) : ERR.na; }
+      case 'FILTER': { const src = ev(0), cond = ev(1); const d = []; for (let k = 0; k < flat(src).length; k++) { const b = bool(flat(cond)[k]); if (b === true) d.push(flat(src)[k]); } if (!d.length) return A.length > 2 ? sv(2) : new Err('#KALK!'); return new Arr(d.length, 1, d); }
+    }
+    return new Err('#NAME?');
+  }
+
+  // Arbeitsmappe mit Eingabewerten rechnen. inputs: { Blatt: Map(Zelle -> Wert) }
+  function sheetCtx(book, inputs, overrides) {
+    const cache = new Map(), parsed = new Map(), busy = new Set();
+    function raw(sheet, ref) {
+      const inp = inputs && inputs[sheet]; if (inp && inp.has(ref)) { const v = inp.get(ref); return { v: v === '' ? null : (v && typeof v === 'object' && v.f ? undefined : v), f: v && typeof v === 'object' && v.f ? v.f : null }; }
+      const c = book.cells[sheet] && book.cells[sheet].get(ref); if (!c) return null; return { v: c.v, f: c.f || null };
+    }
+    function value(sheet, ref) {
+      const k = sheet + '!' + ref;
+      if (overrides && overrides.has(k)) return overrides.get(k);
+      if (cache.has(k)) return cache.get(k);
+      const c = raw(sheet, ref); let v = null;
+      if (c) {
+        if (c.f) {
+          if (busy.has(k)) return 0; busy.add(k);
+          try { let ast = parsed.get(c.f); if (!ast) { ast = parse(c.f); parsed.set(c.f, ast); } v = evaluate(ast, { sheet, value }); } catch (e) { v = new Err('#FEHLER'); }
+          busy.delete(k);
+          if (v instanceof Arr) v = v.at(0, 0);
+          if (v == null) v = 0;
+        } else v = c.v == null || c.v === '' ? null : c.v;
+      }
+      cache.set(k, v); return v;
+    }
+    return { value, clear: () => cache.clear() };
+  }
+
+  return { tokenize, parse, evaluate, shift, sheetCtx, TEXT, Err, Arr, str, num };
+})();
+
+// ---------- XLSX: Vorlage lesen und Eingabezellen gezielt beschreiben ----------
+// Alles außer den beschriebenen Zellen bleibt unverändert (Formeln, Blattschutz, Formate, Dropdowns, Druckbereiche).
+const XL = (() => {
+  const decode = s => s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, e) =>
+    e === 'amp' ? '&' : e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'quot' ? '"' : e === 'apos' ? "'" :
+    e[1] === 'x' ? String.fromCodePoint(parseInt(e.slice(2), 16)) : String.fromCodePoint(parseInt(e.slice(1), 10)));
+  const encode = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const attr = (tag, name) => { const m = new RegExp('\\s' + name + '="([^"]*)"').exec(tag); return m ? decode(m[1]) : null; };
+
+  function colNum(c) { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+  function colName(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+  function splitRef(ref) { const m = /^([A-Z]+)(\d+)$/.exec(ref); return m ? { c: colNum(m[1]), r: +m[2] } : null; }
+  const refOf = (c, r) => colName(c) + r;
+
+  // Datum (JJJJ-MM-TT) <-> Excel-Seriennummer
+  const EPOCH = Date.UTC(1899, 11, 30);
+  function dateToSerial(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); if (!m) return null; return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - EPOCH) / 864e5; }
+  function serialToDate(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; const d = new Date(EPOCH + Math.round(n) * 864e5); return d.toISOString().slice(0, 10); }
+  function timeToSerial(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1] * 60 + +m[2]) / 1440 : null; }
+  function serialToTime(n) { if (typeof n !== 'number') return ''; const mins = Math.round((n % 1) * 1440); return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0'); }
+
+  async function load(buf) {
+    const zip = await JSZip.loadAsync(buf);
+    const wbXml = await zip.file('xl/workbook.xml').async('string');
+    const rels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+    const relMap = {};
+    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) { const id = attr(m[0], 'Id'), t = attr(m[0], 'Target'); if (id) relMap[id] = t; }
+    const sheets = [];
+    for (const m of wbXml.matchAll(/<sheet\b[^>]*>/g)) {
+      const name = attr(m[0], 'name'), rid = attr(m[0], 'r:id');
+      let t = relMap[rid] || ''; t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+      sheets.push({ name, path: t, hidden: attr(m[0], 'state') === 'hidden' });
+    }
+    let sst = [];
+    const sstFile = zip.file('xl/sharedStrings.xml');
+    if (sstFile) {
+      const x = await sstFile.async('string');
+      sst = [...x.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => [...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t => decode(t[1])).join(''));
+    }
+    const book = { buf, sheets, byName: {}, sst, cells: {}, xml: {} };
+    for (const s of sheets) {
+      book.byName[s.name] = s;
+      const x = await zip.file(s.path).async('string');
+      book.xml[s.name] = x;
+      book.cells[s.name] = parseCells(x, sst);
+    }
+    return book;
+  }
+
+  // Zellen eines Blatts einlesen: Wert, Typ, Formel (gemeinsame Formeln werden übersetzt)
+  function parseCells(x, sst) {
+    const cells = new Map(), shared = {};
+    const sd = /<sheetData>([\s\S]*)<\/sheetData>/.exec(x);
+    if (!sd) return cells;
+    const pend = [];
+    for (const m of sd[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const a = m[1], body = m[2] || '', ref = attr(a, 'r'), t = attr(a, 't');
+      const cell = { s: attr(a, 's') };
+      const fm = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(body);
+      if (fm) {
+        const ft = attr(fm[1], 't'), si = attr(fm[1], 'si');
+        if (ft === 'shared' && si != null) {
+          if (fm[2] != null && fm[2] !== '') { shared[si] = { ref, f: decode(fm[2]) }; cell.f = decode(fm[2]); }
+          else pend.push([cell, ref, si]);
+        } else if (fm[2] != null) cell.f = decode(fm[2]);
+        if (ft === 'array') { cell.array = true; cell.aref = attr(fm[1], 'ref'); }
+      }
+      const vm = /<v>([\s\S]*?)<\/v>/.exec(body);
+      if (t === 's' && vm) cell.v = sst[+vm[1]];
+      else if (t === 'inlineStr') cell.v = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(q => decode(q[1])).join('');
+      else if ((t === 'str' || t === 'e') && vm) cell.v = decode(vm[1]);
+      else if (t === 'b' && vm) cell.v = vm[1] === '1';
+      else if (vm) cell.v = +vm[1];
+      cells.set(ref, cell);
+    }
+    for (const [cell, ref, si] of pend) {
+      const m = shared[si]; if (!m) continue;
+      const a = splitRef(m.ref), b = splitRef(ref);
+      cell.f = FX.shift(m.f, b.r - a.r, b.c - a.c);
+    }
+    return cells;
+  }
+
+  // ---------- Schreiben ----------
+  function cellXml(ref, s, val) {
+    const sa = s != null ? ` s="${s}"` : '';
+    if (val == null || val === '') return `<c r="${ref}"${sa}/>`;
+    if (typeof val === 'object' && val.f) return `<c r="${ref}"${sa}><f>${encode(val.f)}</f></c>`;
+    if (typeof val === 'number') return isFinite(val) ? `<c r="${ref}"${sa}><v>${+val.toPrecision(15)}</v></c>` : `<c r="${ref}"${sa}/>`;
+    if (typeof val === 'boolean') return `<c r="${ref}"${sa} t="b"><v>${val ? 1 : 0}</v></c>`;
+    return `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${encode(String(val).replace(/\r\n?/g, '\n'))}</t></is></c>`;
+  }
+
+  function patchSheet(x, edits) {
+    const sdm = /<sheetData\s*\/>|<sheetData>([\s\S]*)<\/sheetData>/.exec(x);
+    if (!sdm) throw new Error('sheetData fehlt');
+    const body = sdm[1] || '';
+    const rows = [], idx = new Map();
+    for (const m of body.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+      const r = +attr(m[1], 'r'); idx.set(r, rows.length); rows.push({ r, a: m[1], inner: m[2] || '', raw: m[0], dirty: false });
+    }
+    // Spaltenformate für neu anzulegende Zellen
+    const colStyle = [];
+    for (const m of x.matchAll(/<col\b[^>]*>/g)) { const mn = +attr(m[0], 'min'), mx = +attr(m[0], 'max'), st = attr(m[0], 'style'); if (st != null) for (let c = mn; c <= mx && c < 400; c++) colStyle[c] = st; }
+    const byRow = new Map();
+    for (const [ref, val] of edits) { const p = splitRef(ref); if (!p) continue; if (!byRow.has(p.r)) byRow.set(p.r, []); byRow.get(p.r).push([p.c, ref, val]); }
+    for (const [r, list] of byRow) {
+      let row = rows[idx.get(r)];
+      if (!row) { row = { r, a: ` r="${r}"`, inner: '', dirty: true }; idx.set(r, -1); rows.push(row); }
+      const cells = [...row.inner.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(m => ({ c: splitRef(attr(m[1], 'r')).c, s: attr(m[1], 's'), xml: m[0] }));
+      for (const [c, ref, val] of list) {
+        const i = cells.findIndex(q => q.c === c);
+        const s = i >= 0 ? cells[i].s : (colStyle[c] != null ? colStyle[c] : (attr(row.a, 's') != null && attr(row.a, 'customFormat') === '1' ? attr(row.a, 's') : null));
+        const nx = cellXml(ref, s, val);
+        if (i >= 0) cells[i].xml = nx;
+        else { let j = cells.findIndex(q => q.c > c); if (j < 0) j = cells.length; cells.splice(j, 0, { c, s, xml: nx }); }
+      }
+      row.inner = cells.map(q => q.xml).join('');
+      row.a = row.a.replace(/\sspans="[^"]*"/, '');
+      row.dirty = true;
+    }
+    rows.sort((p, q) => p.r - q.r);
+    const nb = rows.map(q => q.dirty ? (q.inner ? `<row${q.a}>${q.inner}</row>` : `<row${q.a}/>`) : q.raw).join('');
+    return x.slice(0, sdm.index) + `<sheetData>${nb}</sheetData>` + x.slice(sdm.index + sdm[0].length);
+  }
+
+  // edits: { Blattname: Map(Zelle -> Wert) }
+  async function write(book, edits) {
+    const zip = await JSZip.loadAsync(book.buf, { createFolders: false });
+    for (const [name, map] of Object.entries(edits)) {
+      const s = book.byName[name]; if (!s || !map.size) continue;
+      zip.file(s.path, patchSheet(book.xml[name], map), { createFolders: false });
+    }
+    // Excel soll beim Öffnen alles neu berechnen; die Berechnungskette baut Excel selbst wieder auf.
+    let wb = await zip.file('xl/workbook.xml').async('string');
+    if (/<calcPr\b/.test(wb)) wb = wb.replace(/<calcPr\b([^>]*?)\s*\/>/, (m, a) => `<calcPr${a.replace(/\sfullCalcOnLoad="[^"]*"/, '')} fullCalcOnLoad="1"/>`);
+    else wb = wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+    zip.file('xl/workbook.xml', wb, { createFolders: false });
+    if (zip.file('xl/calcChain.xml')) {
+      zip.remove('xl/calcChain.xml');
+      const r = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+      zip.file('xl/_rels/workbook.xml.rels', r.replace(/<Relationship\b[^>]*Target="[^"]*calcChain\.xml"[^>]*\/>/, ''), { createFolders: false });
+      const ct = await zip.file('[Content_Types].xml').async('string');
+      zip.file('[Content_Types].xml', ct.replace(/<Override\b[^>]*PartName="\/xl\/calcChain\.xml"[^>]*\/>/, ''), { createFolders: false });
+    }
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+
+  return { load, write, patchSheet, parseCells, colNum, colName, splitRef, refOf, dateToSerial, serialToDate, timeToSerial, serialToTime, decode, encode };
+})();
+
+// ---------- Datenmodell der Fahrt <-> Eingabezellen der Excel-Vorlage ----------
+const MODEL = (() => {
+  const RANGE = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const LISTS = {
+    art: ['Klassenfahrt', 'Skifahrt', 'Kursfahrt', 'Studienfahrt', 'Schüleraustausch', 'Exkursion', 'Kennenlerntage', 'Probentage', 'Berufsorientierungstage', 'OLMUN', 'RoboCup', 'Sonstiges'],
+    kostenart: ['Fk', 'Ü', 'Nk', 'RRV', 'P', 'Fk/Ü', 'Fk/Nk', 'Ü/Nk'],
+    praep: ['nach', 'zur', 'zum', 'zu den'],
+    land: ['Inland', 'Niederlande', 'Ausland (nicht NL)'],
+    ausweis: ['Personalausweis', 'Reisepass', 'wird nicht benötigt'],
+    orga: ['Reiseunternehmen', 'eigene Organisation', 'Mischform'],
+    befoerderung: ['Bus', 'Bahn', 'ÖPNV', 'Auto', 'Flug', 'eigene Anreise'],
+    unterkunft: ['Hotel', 'Jugendherberge', 'Jugendgästehaus', 'Sportschule', 'Hostel', 'Selbstversorgerhaus'],
+    verpflegung: ['ohne', 'Frühstück', 'Halbpension(F/M)', 'Halbpension(F/A)', 'Vollpension'],
+    mahlzeit: ['keine', 'Frühstück', 'Mittagessen', 'Abendessen'],
+    geschlecht: ['männlich', 'weiblich', 'divers'],
+  };
+  const KOSTENART_TEXT = { Fk: 'Fahrtkosten', 'Ü': 'Übernachtung', Nk: 'Nebenkosten (Eintritte, Führungen …)', RRV: 'Reiserücktrittsversicherung', P: 'Pauschalreise (Fahrt + Übernachtung + Nebenkosten)', 'Fk/Ü': 'Pauschale Fahrt + Übernachtung', 'Fk/Nk': 'Pauschale Fahrt + Nebenkosten', 'Ü/Nk': 'Pauschale Übernachtung + Nebenkosten' };
+
+  function blank() {
+    return {
+      art: '', ziel: '', praep: 'nach', klassen: '', von: '', bis: '', land: '', susM: null, susW: null,
+      einnahmen: [], ausgaben: [], eintritte: '', beitrag: null,
+      rrv: '', raten: '', alternativ: '', rate1: null, ziel1: '', ziel2: '',
+      fahrrad: 'nein', schwimmen: 'nein', ausweis: '', versKarte: '', orga: '', angebote: '', anbieter: '', befoerderung: '',
+      unterkunftArt: '', unterkunftName: '', stadtteil: '', verpflegung: '', ersteMahlzeit: '', letzteMahlzeit: '',
+      handtuecher: '', bettwaesche: '', stadtfuehrung: '', eintrittLeistung: '',
+      gruppen: [], personen: [], weitereLk: null, lkM: null, lkW: null,
+      frist1: '', zeitBeginn: '', ustdBeginn: '', zeitEnde: '', ustdEnde: '', sonstigeArt: '',
+      stichtag: '', rate3: null, schueler: [],
+      abrKopf: null, abrSusM: null, abrSusW: null, abrLkM: null, abrLkW: null, abrEinnahmen: null, abrAusgaben: null, abrEintritte: '', kontostand: null,
+      frist3: '', mittel: null, lkVollRueck: null, zahlungszielLk: '',
+      rkrPerson: '', genehmigtAm: '', grenzeHinOrt: '', grenzeRueckOrt: '', grenzeHinZeit: '', grenzeRueckZeit: '', zuschussVon: '', altBerechnung: 'nein', verzicht: false, rkrOrtDatum: '',
+      done: {}, notizen: '',
+    };
+  }
+
+  // ---- Hilfen ----
+  const n = v => (v === '' || v == null || isNaN(+v)) ? '' : +v;
+  const D = iso => iso ? XL.dateToSerial(iso) : '';
+  const T = t => t ? XL.timeToSerial(t) : '';
+  const s = v => v == null ? '' : String(v);
+  const personById = (d, id) => d.personen.find(p => p.id === id);
+  const anredeName = p => p ? [p.anrede, p.titel, p.nachname].filter(Boolean).join(' ') : '';
+  const gender = p => p.anrede === 'Herr' ? 'männlich' : p.anrede === 'Frau' ? 'weiblich' : (p.geschlecht || '');
+  // Reihenfolge der Aufsichtspersonen wie in GenehmigungDR/SammelAbr: Gruppe 1 (1., 2.), Gruppe 2 (1., 2.) …
+  function aufsicht(d) { const out = []; d.gruppen.slice(0, 5).forEach(g => { const a = personById(d, g.lk1), b = personById(d, g.lk2); if (a) out.push(a); if (b) out.push(b); }); return out; }
+  function verantwortlich(d) { const g = d.gruppen.find(g => personById(d, g.lk1)); return g ? personById(d, g.lk1) : d.personen[0]; }
+  function alleLk(d) { const a = aufsicht(d); d.personen.forEach(p => { if (!a.includes(p)) a.push(p); }); return a; }
+  const lkCount = (d, g) => alleLk(d).filter(p => gender(p) === g).length;
+  function weitereKuerzel(d) { if (d.weitereLk != null) return d.weitereLk; const v = verantwortlich(d); return alleLk(d).filter(p => p !== v).map(p => p.kuerzel || p.nachname).filter(Boolean).join(', '); }
+  const reisende = d => d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung');
+
+  function kopf(d) {
+    const v = verantwortlich(d);
+    return { lk: v ? v.nachname : '', weitere: weitereKuerzel(d), klassen: d.klassen, art: d.art, ziel: d.ziel, von: d.von, bis: d.bis };
+  }
+  const abrKopf = d => Object.assign(kopf(d), d.abrKopf || {});
+  const abrSus = (d, g) => { const k = g === 'männlich' ? 'abrSusM' : 'abrSusW'; if (d[k] != null) return d[k]; if (!d.schueler.length) return g === 'männlich' ? d.susM : d.susW; return reisende(d).filter(x => x.geschlecht === g).length; };
+  const abrLk = (d, g) => { const k = g === 'männlich' ? 'abrLkM' : 'abrLkW'; return d[k] != null ? d[k] : lkCount(d, g); };
+  const abrEin = d => d.abrEinnahmen || d.einnahmen;
+  const abrAus = d => d.abrAusgaben || d.ausgaben;
+
+  // ---------- Export: Zustand -> Zellwerte ----------
+  function buildEdits(d, extra) {
+    const E = {}; const put = (sh, ref, v) => { (E[sh] = E[sh] || new Map()).set(ref, v); };
+    const k = kopf(d), v = verantwortlich(d), ap = aufsicht(d);
+    // Kostenplan
+    const KP = 'Kostenplan';
+    put(KP, 'C4', k.lk); put(KP, 'G4', k.weitere); put(KP, 'C5', s(d.klassen)); put(KP, 'C6', s(d.art)); put(KP, 'G6', s(d.ziel));
+    put(KP, 'E7', D(d.von)); put(KP, 'G7', D(d.bis)); put(KP, 'E9', n(d.susM)); put(KP, 'F9', n(d.susW));
+    put(KP, 'E10', d.lkM != null ? n(d.lkM) : (lkCount(d, 'männlich') || '')); put(KP, 'F10', d.lkW != null ? n(d.lkW) : (lkCount(d, 'weiblich') || ''));
+    put(KP, 'E13', n(d.beitrag));
+    tableKosten(put, KP, d.einnahmen, d.ausgaben);
+    put(KP, 'C41', s(d.eintritte));
+    // Angaben
+    const AN = 'Angaben';
+    const map = { G5: 'rrv', B7: 'praep', G9: 'raten', G12: 'alternativ', C23: 'fahrrad', G23: 'schwimmen', B25: 'land', E25: 'ausweis', B27: 'versKarte', E27: 'orga', B29: 'angebote', E29: 'anbieter', B31: 'befoerderung', E31: 'unterkunftName', B33: 'unterkunftArt', E33: 'stadtteil', B35: 'verpflegung', G35: 'ersteMahlzeit', G36: 'letzteMahlzeit', C38: 'handtuecher', G38: 'bettwaesche', C39: 'stadtfuehrung', G39: 'eintrittLeistung' };
+    for (const [ref, key] of Object.entries(map)) put(AN, ref, s(d[key]));
+    put(AN, 'E15', n(d.rate1)); put(AN, 'G15', D(d.ziel1)); put(AN, 'G18', D(d.raten === 'ja' ? d.ziel2 : ''));
+    RANGE(0, 4).forEach(i => { const g = d.gruppen[i] || {}; const r = 42 + i; put(AN, 'A' + r, s(g.klasse)); put(AN, 'B' + r, anredeName(personById(d, g.lk1))); put(AN, 'E' + r, anredeName(personById(d, g.lk2))); });
+    put('Elternbrief1', 'C3', D(d.frist1));
+    // GenehmigungDR
+    const G = 'GenehmigungDR';
+    put(G, 'L9', s(d.sonstigeArt)); put(G, 'E11', T(d.zeitBeginn)); put(G, 'G11', s(d.ustdBeginn)); put(G, 'E12', T(d.zeitEnde)); put(G, 'G12', s(d.ustdEnde));
+    RANGE(0, 4).forEach(i => { const g = d.gruppen[i] || {}, r = 22 + i, a = personById(d, g.lk1), b = personById(d, g.lk2);
+      put(G, 'E' + r, a && a.keineAussetzung ? 'x' : ''); put(G, 'F' + r, a && a.bp ? 'x' : ''); put(G, 'M' + r, b && b.keineAussetzung ? 'x' : ''); put(G, 'O' + r, b && b.bp ? 'x' : ''); });
+    // TN-Verw
+    const TV = 'TN-Verw';
+    put(TV, 'G4', D(d.stichtag || d.von));
+    const lks = alleLk(d).slice(0, 10);
+    RANGE(0, 9).forEach(i => { const p = lks[i], r = 6 + i; put(TV, 'C' + r, p ? s(p.nachname) : ''); put(TV, 'D' + r, p ? s(p.vorname) : ''); put(TV, 'E' + r, p ? gender(p) : ''); put(TV, 'F' + r, p ? D(p.geb) : ''); });
+    if (extra && extra.rates) { put(TV, 'K7', extra.rates.r1 === '' ? '' : extra.rates.r1); put(TV, 'L7', extra.rates.r2 === '' ? '' : extra.rates.r2); }
+    put(TV, 'M7', n(d.rate3));
+    RANGE(0, 184).forEach(i => { const x = d.schueler[i], r = 19 + i;
+      if (!x) { ['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'O', 'Q', 'S', 'T'].forEach(c => put(TV, c + r, '')); return; }
+      put(TV, 'C' + r, s(x.name)); put(TV, 'D' + r, s(x.vorname)); put(TV, 'E' + r, s(x.geschlecht)); put(TV, 'F' + r, s(x.klasse)); put(TV, 'G' + r, D(x.geb));
+      put(TV, 'J' + r, x.but ? 'ja' : ''); put(TV, 'K' + r, n(x.e1)); put(TV, 'L' + r, n(x.e2)); put(TV, 'M' + r, n(x.e3)); put(TV, 'O' + r, s(x.teilnahme));
+      put(TV, 'Q' + r, x.rueck === 'voll' ? { f: 'P' + r } : ''); put(TV, 'S' + r, x.rueck === 'teil' ? n(x.teilSpende) : ''); put(TV, 'T' + r, x.rueck === 'spende' ? { f: 'P' + r } : '');
+    });
+    // Abrechnung
+    const AB = 'Abrechnung', ak = abrKopf(d);
+    put(AB, 'C4', s(ak.lk)); put(AB, 'G4', s(ak.weitere)); put(AB, 'C5', s(ak.klassen)); put(AB, 'C6', s(ak.art)); put(AB, 'G6', s(ak.ziel)); put(AB, 'E7', D(ak.von)); put(AB, 'G7', D(ak.bis));
+    put(AB, 'E9', n(abrSus(d, 'männlich'))); put(AB, 'F9', n(abrSus(d, 'weiblich'))); put(AB, 'E10', n(abrLk(d, 'männlich')) || ''); put(AB, 'F10', n(abrLk(d, 'weiblich')) || '');
+    tableKosten(put, AB, abrEin(d), abrAus(d));
+    put(AB, 'C41', s(d.abrEintritte || d.eintritte)); put(AB, 'C45', n(d.kontostand));
+    // Storno (Reihenfolge wie FILTER in TN-Verw)
+    const st = d.schueler.filter(x => x.teilnahme === 'Storno');
+    RANGE(0, 15).forEach(i => { const x = st[i], r = 29 + i; put('Storno', 'E' + r, x ? n(x.stornoRRV) : ''); put('Storno', 'F' + r, x ? n(x.stornoKosten) : ''); });
+    put('Elternbrief3', 'D3', D(d.frist3));
+    // Schlussabwicklung
+    const SA = 'Schlussabwicklung', sch = d.schueler;
+    put(SA, 'F16', n(d.mittel != null ? d.mittel : d.kontostand));
+    put(SA, 'C17', n(d.lkVollRueck));
+    put(SA, 'D17', sch.some(x => x.rueck) ? sch.filter(x => x.rueck === 'voll').length - (+d.lkVollRueck || 0) : '');
+    const teil = sch.filter(x => x.rueck === 'teil');
+    put(SA, 'D18', teil.length || ''); put(SA, 'F19', teil.length ? teil.reduce((a, x) => a + (+x.teilSpende || 0), 0) : '');
+    put(SA, 'D20', sch.filter(x => x.rueck === 'spende').length || '');
+    put(SA, 'P25', D(d.zahlungszielLk));
+    RANGE(0, 9).forEach(i => { const p = ap[i], r = 27 + i, has = p && p.rlsb != null && p.rlsb !== '';
+      put(SA, 'B' + r, has ? anredeName(p) : ''); put(SA, 'D' + r, has ? { f: '$F$10' } : ''); put(SA, 'E' + r, has ? n(p.rlsb) : ''); });
+    // RKR (eine Lehrkraft; weitere über eigenen Export)
+    buildRKR(put, d, extra && extra.rkrId);
+    return E;
+  }
+
+  function tableKosten(put, sh, ein, aus) {
+    RANGE(0, 7).forEach(i => { const x = ein[i] || {}, r = 14 + i; put(sh, 'B' + r, s(x.text)); put(sh, 'C' + r, s(x.zuschuss)); put(sh, 'D' + r, n(x.gruppe)); put(sh, 'E' + r, n(x.sus)); put(sh, 'F' + r, n(x.lk)); });
+    RANGE(0, 14).forEach(i => { const x = aus[i] || {}, r = 26 + i; put(sh, 'B' + r, s(x.text)); put(sh, 'C' + r, s(x.art)); put(sh, 'D' + r, x.art === 'RRV' ? '' : n(x.gruppe)); put(sh, 'E' + r, n(x.sus)); put(sh, 'F' + r, n(x.lk)); });
+  }
+
+  const IBAN_CELLS = ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y'];
+  const BIC_CELLS = ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+  function buildRKR(put, d, id) {
+    const R = 'RKR', p = personById(d, id || d.rkrPerson) || verantwortlich(d), r = (p && p.rkr) || {};
+    const ak = abrKopf(d);
+    put(R, 'N5', p ? [p.nachname, p.vorname, r.amt].filter(Boolean).join(', ') : '');
+    put(R, 'AE6', s(r.email)); put(R, 'A8', s(r.anschrift)); put(R, 'AE8', s(r.tel));
+    const iban = String(r.iban || '').replace(/\s+/g, '').toUpperCase();
+    IBAN_CELLS.forEach((c, i) => { const ch = iban[i] || (i < 2 ? (i ? 'E' : 'D') : ''); put(R, c + '11', i >= 2 && ch !== '' && /\d/.test(ch) ? +ch : ch); });
+    const bic = String(r.bic || '').replace(/\s+/g, '').toUpperCase();
+    BIC_CELLS.forEach((c, i) => put(R, c + '14', bic[i] || ''));
+    put(R, 'G15', s(r.bank));
+    put(R, 'AM12', s(ak.art)); put(R, 'AM15', s(d.land)); put(R, 'AM18', s(d.abrEintritte || d.eintritte)); put(R, 'AO18', p ? (p.bp ? 'Begleitperson' : 'Aufsichtsperson') : '');
+    put(R, 'AM20', s(d.verpflegung)); put(R, 'AP20', d.verpflegung === 'ohne' ? '' : s(d.ersteMahlzeit)); put(R, 'AP23', d.verpflegung === 'ohne' ? '' : s(d.letzteMahlzeit));
+    const filled = !!(p && ak.von);
+    put(R, 'A18', filled ? { f: 'AT6' } : ''); put(R, 'A25', filled ? { f: 'AT8' } : '');
+    put(R, 'N20', D(d.genehmigtAm));
+    put(R, 'W22', filled ? n(abrSus(d, 'männlich')) : ''); put(R, 'Z22', filled ? n(abrSus(d, 'weiblich')) : '');
+    put(R, 'I23', filled ? s(ak.ziel) : ''); put(R, 'W25', filled ? s(d.befoerderung) : '');
+    put(R, 'H28', filled ? { f: 'L65' } : ''); put(R, 'N29', filled ? { f: 'L66' } : '');
+    put(R, 'N30', filled ? D(ak.von) : ''); put(R, 'N32', filled ? D(ak.bis || ak.von) : '');
+    put(R, 'W31', filled ? T(d.zeitBeginn) : ''); put(R, 'W33', filled ? T(d.zeitEnde) : '');
+    const aus = abrAus(d);
+    put(R, 'A34', aus.some(x => x.art === 'P') ? 'X' : ''); put(R, 'A35', aus.some(x => ['Fk/Ü', 'Fk/Nk', 'Ü/Nk'].includes(x.art)) ? 'X' : '');
+    put(R, 'A39', s(d.grenzeHinOrt)); put(R, 'N39', s(d.grenzeRueckOrt)); put(R, 'A41', s(d.grenzeHinZeit)); put(R, 'N41', s(d.grenzeRueckZeit));
+    const zus = abrEin(d).some(x => x.zuschuss === 'ja' && (+x.gruppe || +x.sus || +x.lk));
+    put(R, 'A42', filled && zus ? 'X' : ''); put(R, 'T42', filled && zus ? { f: 'L67' } : ''); put(R, 'L44', zus ? s(d.zuschussVon || abrEin(d).filter(x => x.zuschuss === 'ja').map(x => x.text).filter(Boolean).join(', ')) : '');
+    put(R, 'A46', p && p.trennungsgeld ? 'X' : '');
+    put(R, 'A50', s(d.rkrOrtDatum)); put(R, 'A52', d.verzicht ? 'X' : ''); put(R, 'N52', d.verzicht ? '' : 'X');
+    put(R, 'AP53', s(d.altBerechnung || 'nein'));
+  }
+
+  // ---------- Import: Zellwerte -> Zustand ----------
+  function readState(book) {
+    const g = (sh, ref) => { const c = book.cells[sh] && book.cells[sh].get(ref); if (!c || c.f) return c && c.f ? undefined : ''; return c.v == null ? '' : c.v; };
+    const gs = (sh, ref) => { const v = g(sh, ref); return v == null ? '' : String(v); };
+    const gn = (sh, ref) => { const v = g(sh, ref); return typeof v === 'number' ? v : (v === '' || v == null || isNaN(+v) ? null : +v); };
+    const gd = (sh, ref) => { const v = g(sh, ref); return typeof v === 'number' ? XL.serialToDate(v) : ''; };
+    const gt = (sh, ref) => { const v = g(sh, ref); return typeof v === 'number' ? XL.serialToTime(v) : ''; };
+    const d = blank();
+    const KP = 'Kostenplan', AN = 'Angaben';
+    d.klassen = gs(KP, 'C5'); d.art = gs(KP, 'C6'); d.ziel = gs(KP, 'G6'); d.von = gd(KP, 'E7'); d.bis = gd(KP, 'G7');
+    d.susM = gn(KP, 'E9'); d.susW = gn(KP, 'F9'); d.beitrag = gn(KP, 'E13'); d.eintritte = gs(KP, 'C41');
+    const rd = (sh) => ({
+      ein: RANGE(14, 21).map(r => ({ text: gs(sh, 'B' + r), zuschuss: gs(sh, 'C' + r), gruppe: gn(sh, 'D' + r), sus: gn(sh, 'E' + r), lk: gn(sh, 'F' + r) })).filter(x => x.text || x.gruppe != null || x.sus != null || x.lk != null),
+      aus: RANGE(26, 40).map(r => ({ text: gs(sh, 'B' + r), art: gs(sh, 'C' + r), gruppe: gn(sh, 'D' + r), sus: gn(sh, 'E' + r), lk: gn(sh, 'F' + r) })).filter(x => x.text || x.art || x.gruppe != null || x.sus != null || x.lk != null)
+    });
+    const kp = rd(KP); d.einnahmen = kp.ein; d.ausgaben = kp.aus;
+    const map = { G5: 'rrv', B7: 'praep', G9: 'raten', G12: 'alternativ', C23: 'fahrrad', G23: 'schwimmen', B25: 'land', E25: 'ausweis', B27: 'versKarte', E27: 'orga', B29: 'angebote', E29: 'anbieter', B31: 'befoerderung', E31: 'unterkunftName', B33: 'unterkunftArt', E33: 'stadtteil', B35: 'verpflegung', G35: 'ersteMahlzeit', G36: 'letzteMahlzeit', C38: 'handtuecher', G38: 'bettwaesche', C39: 'stadtfuehrung', G39: 'eintrittLeistung' };
+    for (const [ref, key] of Object.entries(map)) d[key] = gs(AN, ref);
+    if (!d.praep) d.praep = 'nach';
+    d.rate1 = gn(AN, 'E15'); d.ziel1 = gd(AN, 'G15'); d.ziel2 = gd(AN, 'G18');
+    // Personen aus Angaben (Anrede + Name), ergänzt um TN-Verw (Vorname, Geburtsdatum) und GenehmigungDR (Kennzeichen)
+    const mk = (txt) => { const t = String(txt || '').trim(); if (!t) return null; const m = /^(Herr|Frau)\s+(.*)$/.exec(t); let nach = m ? m[2] : t, titel = ''; const tm = /^((?:Dr\.|Prof\.)\s*)+/.exec(nach); if (tm) { titel = tm[0].trim(); nach = nach.slice(tm[0].length).trim(); }
+      let p = d.personen.find(q => q.nachname === nach && (q.anrede === (m ? m[1] : ''))); if (!p) { p = { id: uid(), anrede: m ? m[1] : '', titel, vorname: '', nachname: nach, kuerzel: '', geb: '', bp: false, keineAussetzung: false, trennungsgeld: false, rlsb: null, rkr: {} }; d.personen.push(p); } return p; };
+    RANGE(0, 4).forEach(i => { const r = 42 + i, kl = gs(AN, 'A' + r), a = mk(gs(AN, 'B' + r)), b = mk(gs(AN, 'E' + r)); if (kl || a || b) d.gruppen.push({ klasse: kl, lk1: a ? a.id : '', lk2: b ? b.id : '' }); });
+    const TV = 'TN-Verw';
+    RANGE(6, 15).forEach(r => { const nn = gs(TV, 'C' + r); if (!nn) return; const ge = gs(TV, 'E' + r); let p = d.personen.find(q => q.nachname === nn);
+      if (!p) { p = { id: uid(), anrede: ge === 'männlich' ? 'Herr' : ge === 'weiblich' ? 'Frau' : '', titel: '', vorname: '', nachname: nn, kuerzel: '', geb: '', bp: false, keineAussetzung: false, trennungsgeld: false, rlsb: null, rkr: {} }; d.personen.push(p); }
+      p.vorname = gs(TV, 'D' + r) || p.vorname; p.geb = gd(TV, 'F' + r) || p.geb; if (!p.anrede) p.anrede = ge === 'männlich' ? 'Herr' : ge === 'weiblich' ? 'Frau' : ''; });
+    const kpLk = gs(KP, 'C4'); if (kpLk && !d.personen.length) { const p = mk(kpLk); d.gruppen.push({ klasse: d.klassen, lk1: p.id, lk2: '' }); }
+    const G = 'GenehmigungDR';
+    d.sonstigeArt = gs(G, 'L9'); d.zeitBeginn = gt(G, 'E11'); d.ustdBeginn = gs(G, 'G11'); d.zeitEnde = gt(G, 'E12'); d.ustdEnde = gs(G, 'G12');
+    d.gruppen.forEach((gr, i) => { const r = 22 + i, a = personById(d, gr.lk1), b = personById(d, gr.lk2);
+      if (a) { a.keineAussetzung = !!gs(G, 'E' + r); a.bp = !!gs(G, 'F' + r); } if (b) { b.keineAussetzung = !!gs(G, 'M' + r); b.bp = !!gs(G, 'O' + r); } });
+    const wk = gs(KP, 'G4'); if (wk && wk !== weitereKuerzel(d)) d.weitereLk = wk;
+    const em = gn(KP, 'E10'), ew = gn(KP, 'F10'); if (em != null && em !== lkCount(d, 'männlich')) d.lkM = em; if (ew != null && ew !== lkCount(d, 'weiblich')) d.lkW = ew;
+    d.frist1 = gd('Elternbrief1', 'C3');
+    d.stichtag = gd(TV, 'G4'); d.rate3 = gn(TV, 'M7');
+    const stornoRows = [];
+    RANGE(19, 203).forEach(r => { const nn = gs(TV, 'C' + r), vn = gs(TV, 'D' + r); if (!nn && !vn) return;
+      const c = (col) => book.cells[TV].get(col + r) || {};
+      const x = { id: uid(), name: nn, vorname: vn, geschlecht: gs(TV, 'E' + r), klasse: gs(TV, 'F' + r), geb: gd(TV, 'G' + r), but: gs(TV, 'J' + r) === 'ja',
+        e1: gn(TV, 'K' + r), e2: gn(TV, 'L' + r), e3: gn(TV, 'M' + r), teilnahme: gs(TV, 'O' + r), rueck: '', teilSpende: null, stornoRRV: null, stornoKosten: null };
+      if (c('Q').f || c('Q').v != null && c('Q').v !== '') x.rueck = 'voll';
+      else if (c('T').f || c('T').v != null && c('T').v !== '') x.rueck = 'spende';
+      else if (c('S').v != null && c('S').v !== '') { x.rueck = 'teil'; x.teilSpende = gn(TV, 'S' + r); }
+      d.schueler.push(x); if (x.teilnahme === 'Storno') stornoRows.push(x); });
+    stornoRows.forEach((x, i) => { x.stornoRRV = gn('Storno', 'E' + (29 + i)); x.stornoKosten = gn('Storno', 'F' + (29 + i)); });
+    // Abrechnung: nur übernehmen, was vom Kostenplan abweicht
+    const AB = 'Abrechnung';
+    const ak = { lk: gs(AB, 'C4'), weitere: gs(AB, 'G4'), klassen: gs(AB, 'C5'), art: gs(AB, 'C6'), ziel: gs(AB, 'G6'), von: gd(AB, 'E7'), bis: gd(AB, 'G7') };
+    const kk = kopf(d), diff = {}; for (const key in ak) if (ak[key] && ak[key] !== kk[key]) diff[key] = ak[key];
+    if (Object.keys(diff).length) d.abrKopf = diff;
+    const ab = rd(AB); const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (ab.ein.length || ab.aus.length) { if (!same(ab.ein, d.einnahmen)) d.abrEinnahmen = ab.ein; if (!same(ab.aus, d.ausgaben)) d.abrAusgaben = ab.aus; }
+    const am = gn(AB, 'E9'), aw = gn(AB, 'F9'), alm = gn(AB, 'E10'), alw = gn(AB, 'F10');
+    if (am != null && am !== abrSus(d, 'männlich')) d.abrSusM = am; if (aw != null && aw !== abrSus(d, 'weiblich')) d.abrSusW = aw;
+    if (alm != null && alm !== abrLk(d, 'männlich')) d.abrLkM = alm; if (alw != null && alw !== abrLk(d, 'weiblich')) d.abrLkW = alw;
+    d.abrEintritte = gs(AB, 'C41'); if (d.abrEintritte === d.eintritte) d.abrEintritte = '';
+    d.kontostand = gn(AB, 'C45');
+    d.frist3 = gd('Elternbrief3', 'D3');
+    const SA = 'Schlussabwicklung';
+    const mi = gn(SA, 'F16'); if (mi != null && mi !== d.kontostand) d.mittel = mi;
+    d.lkVollRueck = gn(SA, 'C17'); d.zahlungszielLk = gd(SA, 'P25');
+    RANGE(27, 36).forEach(r => { const nm = gs(SA, 'B' + r); if (!nm) return; const p = d.personen.find(q => anredeName(q) === nm); if (p) p.rlsb = gn(SA, 'E' + r); });
+    // RKR
+    const R = 'RKR', n5 = gs(R, 'N5');
+    if (n5) { const parts = n5.split(',').map(t => t.trim()); const p = d.personen.find(q => q.nachname === parts[0]) || verantwortlich(d);
+      if (p) { d.rkrPerson = p.id; if (!p.vorname && parts[1]) p.vorname = parts[1];
+        p.rkr = { amt: parts.slice(2).join(', '), email: gs(R, 'AE6'), anschrift: gs(R, 'A8'), tel: gs(R, 'AE8'),
+          iban: IBAN_CELLS.map(c => gs(R, c + '11')).join(''), bic: BIC_CELLS.map(c => gs(R, c + '14')).join(''), bank: gs(R, 'G15') };
+        if (p.rkr.iban === 'DE') p.rkr.iban = ''; p.trennungsgeld = !!gs(R, 'A46'); } }
+    d.genehmigtAm = gd(R, 'N20'); d.grenzeHinOrt = gs(R, 'A39'); d.grenzeRueckOrt = gs(R, 'N39'); d.grenzeHinZeit = gs(R, 'A41'); d.grenzeRueckZeit = gs(R, 'N41');
+    d.zuschussVon = gs(R, 'L44'); d.rkrOrtDatum = gs(R, 'A50'); d.verzicht = !!gs(R, 'A52'); d.altBerechnung = gs(R, 'AP53') || 'nein';
+    return d;
+  }
+
+  // ---------- Rechnen mit den Formeln der Vorlage ----------
+  function calc(book, d, extra) {
+    // Raten zuerst ohne K7/L7 rechnen, dann einsetzen (TN-Verw K7/L7 = Angaben C21/G21)
+    let edits = buildEdits(d, extra);
+    const ov = new Map();
+    const st = d.schueler.filter(x => x.teilnahme === 'Storno'), er = d.schueler.filter(x => x.teilnahme === 'Erstattung');
+    const sum = x => (+x.e1 || 0) + (+x.e2 || 0) + (+x.e3 || 0);
+    RANGE(0, 13).forEach(i => { const x = er[i]; ov.set('Storno!B' + (11 + i), x ? `${x.name}, ${x.vorname}` : (i ? null : '')); ov.set('Storno!D' + (11 + i), x ? sum(x) : (i ? null : '')); });
+    RANGE(0, 15).forEach(i => { const x = st[i]; ov.set('Storno!B' + (29 + i), x ? `${x.name}, ${x.vorname}` : (i ? null : '')); ov.set('Storno!D' + (29 + i), x ? sum(x) : (i ? null : '')); });
+    let ctx = FX.sheetCtx(book, edits, ov);
+    const C21 = ctx.value('Angaben', 'C21'), G21 = ctx.value('Angaben', 'G21');
+    const num = v => typeof v === 'number' ? v : '';
+    edits = buildEdits(d, Object.assign({}, extra, { rates: { r1: num(C21), r2: num(G21) } }));
+    ctx = FX.sheetCtx(book, edits, ov);
+    return { v: ctx.value, edits, ov };
+  }
+
+  return { LISTS, KOSTENART_TEXT, blank, buildEdits, readState, calc, uid, anredeName, gender, aufsicht, alleLk, verantwortlich, personById, reisende, abrKopf, abrEin, abrAus, kopf };
+})();
+
+// ---------- Fahrten-Manager: Grundgerüst ----------
+const VERSION_FALLBACK = 1; // = VERSION in sw.js (1 = 0.01)
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const eur = (v, dash) => isNum(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : (dash || '–');
+const numDe = v => isNum(v) ? String(v).replace('.', ',') : '';
+function parseDe(s) { s = String(s == null ? '' : s).trim().replace(/\s|€/g, ''); if (!s) return null; if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, ''); s = s.replace(',', '.'); const n = Number(s); return isNaN(n) ? null : n; }
+const fmtDate = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; };
+const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+const weekend = iso => { if (!iso) return false; const w = new Date(iso + 'T12:00:00Z').getUTCDay(); return w === 0 || w === 6; };
+const ICON = {
+  check: '<svg class="hi" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg>',
+  info: '<svg class="hi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  warn: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  copy: '<svg class="hi" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  plus: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  down: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg class="hi" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg>',
+  print: '<svg class="hi" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14.5h10V21H7z"/></svg>',
+  left: '<svg class="hi" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  right: '<svg class="hi" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  trash: '<svg class="hi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms || 2800); }
+function dialog(html) { $('#dlgBody').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); return d; }
+
+// ---------- Speicher (IndexedDB, nur auf diesem Gerät) ----------
+const DB = (() => {
+  let db;
+  const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('fahrten-manager', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips'); r.result.createObjectStore('files'); }; r.onsuccess = () => { db = r.result; res(db); }; r.onerror = () => rej(r.error); });
+  const tx = (store, mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { get: (s, k) => tx(s, 'readonly', st => st.get(k)), put: (s, k, v) => tx(s, 'readwrite', st => st.put(v, k)), del: (s, k) => tx(s, 'readwrite', st => st.delete(k)), all: s => tx(s, 'readonly', st => st.getAll()) };
+})();
+
+// ---------- Zustand ----------
+let CUR = null;           // { trip, book }
+let VIEW = { phase: 'home', step: null };
+let CALC = null;
+const calc = () => CALC || (CALC = MODEL.calc(CUR.book, CUR.trip.d));
+const V = (sh, ref) => { const v = calc().v(sh, ref); return v instanceof FX.Err ? null : v; };
+const VS = (sh, ref) => { const v = calc().v(sh, ref); return v == null || v instanceof FX.Err ? '' : (typeof v === 'number' ? numDe(v) : String(v)); };
+let saveT;
+function dirty() { CALC = null; if (!CUR) return; CUR.trip.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(saveTrip, 400); }
+function saveTrip() { if (CUR) return DB.put('trips', CUR.trip.id, CUR.trip).catch(e => toast('Speichern nicht möglich: ' + e.message)); }
+
+function tripName(t) {
+  const d = t.d; if (!d.ziel && !d.art) return t.fileName ? t.fileName.replace(/\.xlsx$/i, '') : 'Neue Fahrt';
+  return [d.art, d.ziel].filter(Boolean).join(' ') + (d.von ? ' ' + d.von.slice(0, 4) : '');
+}
+
+// ---------- Pfade lesen/schreiben (z. B. "ausgaben.2.gruppe") ----------
+function getP(obj, path) { return path.split('.').reduce((o, k) => o == null ? undefined : o[k], obj); }
+function setP(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
+
+// ---------- Bausteine für Formulare ----------
+const UI = {
+  q(label, why, body, opt) { return `<div class="q${opt && opt.cls ? ' ' + opt.cls : ''}">${label ? `<span class="ql">${label}</span>` : ''}${why ? `<span class="why">${why}</span>` : ''}${body}</div>`; },
+  text(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="text" data-b="${path}" value="${esc(v)}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''} class="${o.cls || 'w-l'}"${o.list ? ` list="${o.list}"` : ''}${o.live ? ' data-live-in' : ''}>`; },
+  num(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="text" inputmode="decimal" data-b="${path}" data-t="num" value="${esc(numDe(v))}" class="num ${o.cls || ''}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''} data-live-in>`; },
+  date(path, o = {}) { const v = getP(CUR.trip.d, path); return `<input type="date" data-b="${path}" value="${esc(v || '')}"${o.min ? ` min="${o.min}"` : ''}>`; },
+  time(path) { const v = getP(CUR.trip.d, path); return `<input type="time" data-b="${path}" value="${esc(v || '')}">`; },
+  sel(path, opts, o = {}) { const v = getP(CUR.trip.d, path) || ''; return `<select data-b="${path}" class="${o.cls || ''}"><option value="">${o.empty || 'bitte wählen'}</option>${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`; },
+  seg(path, opts) { const v = getP(CUR.trip.d, path); return `<div class="seg">${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<button type="button" data-set="${path}" data-val="${esc(val)}" class="${val === v ? 'on' : ''}">${esc(lab)}</button>`; }).join('')}</div>`; },
+  chips(path, opts) { const v = getP(CUR.trip.d, path); return `<div class="chips">${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<button type="button" class="chip${val === v ? ' on' : ''}" data-set="${path}" data-val="${esc(val)}">${esc(lab)}</button>`; }).join('')}</div>`; },
+  yn(path) { return UI.seg(path, [['ja', 'Ja'], ['nein', 'Nein']]); },
+  bool(path, label, small) { const v = !!getP(CUR.trip.d, path); return `<label class="check${v ? ' on' : ''}"><input type="checkbox" data-b="${path}" data-t="bool"${v ? ' checked' : ''}><span>${label}${small ? `<small>${small}</small>` : ''}</span></label>`; },
+  todo(key, label, small) { const v = CUR.trip.d.done[key]; return `<label class="check${v ? ' on' : ''}"><input type="checkbox" data-done="${key}"${v ? ' checked' : ''}><span>${label}${v ? ` <span class="badge ok">erledigt ${fmtDate(v)}</span>` : ''}${small ? `<small>${small}</small>` : ''}</span></label>`; },
+  f(label, body) { return `<label class="f"><span>${label}</span>${body}</label>`; },
+  msg(kind, html) { return html ? `<div class="msg ${kind}">${ICON[kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'warn']}<div>${html}</div></div>` : ''; },
+  live(sh, ref, fmt) { return `<span data-live="${sh}!${ref}" data-fmt="${fmt || ''}">${fmtLive(V(sh, ref), fmt)}</span>`; },
+  excel(list) { // Hinweise der Excel-Datei (rote Meldungen) anzeigen
+    const out = []; for (const [sh, ref] of list) { const v = V(sh, ref); if (v && typeof v === 'string' && v.trim()) out.push(v.trim()); }
+    return out.length ? UI.msg('warn', '<b>Hinweis aus der Excel-Datei:</b> ' + out.map(esc).join('<br>')) : '';
+  },
+  orig(row) { const t = checklistText(row); return t ? `<div class="orig">Checkliste: ${esc(t)}</div>` : ''; },
+  letter(title, body, id) {
+    body = String(body || '').replace(/MIttag/g, 'Mittag').replace(/veranllassen/g, 'veranlassen');
+    return `<div class="lhead"><b>${title}</b><button class="btn sm" data-act="copy" data-src="${id}">${ICON.copy}Kopieren</button></div><div class="letter" id="${id}">${esc(body)}</div>`;
+  },
+};
+function fmtLive(v, fmt) { if (v instanceof FX.Err) return '–'; if (fmt === 'eur') return eur(v); if (fmt === 'int') return isNum(v) ? String(Math.round(v)) : '–'; return v == null ? '' : esc(typeof v === 'number' ? numDe(v) : v); }
+function checklistText(rows) { if (!CUR) return ''; const cs = CUR.book.cells.Checkliste; if (!cs) return ''; return [].concat(rows).map(r => { const [col, a, b] = r; const out = []; for (let i = a; i <= (b || a); i++) { const c = cs.get(col + i); if (c && c.v) out.push(String(c.v).trim()); } return out.join(' '); }).join(' ').replace(/\s+/g, ' ').trim(); }
+
+// ---------- Ereignisse ----------
+function bindMain() {
+  const main = $('#main');
+  main.addEventListener('input', e => { const el = e.target.closest('[data-b]'); if (!el || el.type === 'checkbox' || el.tagName === 'SELECT') return; setFromEl(el); if (el.hasAttribute('data-live-in')) updateLive(); });
+  main.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('[data-done]')) { CUR.trip.d.done[el.dataset.done] = el.checked ? todayIso() : undefined; if (!el.checked) delete CUR.trip.d.done[el.dataset.done]; dirty(); render(); return; }
+    if (el.matches('[data-b]')) { setFromEl(el); if (el.tagName === 'INPUT' && /^(text|email|tel|number)$/.test(el.type)) { updateLive(); scheduleRender(); } else render(); }
+  });
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  document.addEventListener('pointerup', () => { pointerDown = false; if (pendingRender) setTimeout(() => { if (pendingRender) { pendingRender = false; render(); } }, 0); }, true);
+  main.addEventListener('click', e => {
+    const s = e.target.closest('[data-set]'); if (s) { const cur = getP(CUR.trip.d, s.dataset.set); const val = s.dataset.val; setP(CUR.trip.d, s.dataset.set, s.hasAttribute('data-toggle') && cur === val ? '' : val); dirty(); render(); return; }
+    const a = e.target.closest('[data-act]'); if (a && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); return; }
+    const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+    const p = e.target.closest('[data-phase]'); if (p) { openPhase(p.dataset.phase); return; }
+  });
+}
+let pointerDown = false, pendingRender = false;
+function scheduleRender() { pendingRender = true; if (!pointerDown) setTimeout(() => { if (pendingRender) render(); }, 0); }
+function setFromEl(el) {
+  const t = el.dataset.t; let v;
+  if (t === 'num') v = parseDe(el.value); else if (t === 'bool') v = el.checked; else v = el.value;
+  setP(CUR.trip.d, el.dataset.b, v); dirty();
+}
+function updateLive() {
+  CALC = null;
+  $$('[data-live]').forEach(el => { const [sh, ref] = el.dataset.live.split('!'); el.innerHTML = fmtLive(V(sh, ref), el.dataset.fmt); });
+  $$('[data-livefn]').forEach(el => { const f = LIVE[el.dataset.livefn]; if (f) el.innerHTML = f(); });
+}
+const LIVE = {};
+const ACT = {};
+
+// ---------- Navigation ----------
+function go(stepId) { const st = STEPS.find(s => s.id === stepId); if (!st) return; VIEW = { phase: st.phase, step: st.id }; render(); window.scrollTo({ top: 0 }); }
+function openPhase(ph) { if (ph === 'cockpit') { VIEW = { phase: 'cockpit' }; render(); return; } const list = STEPS.filter(s => s.phase === +ph); const firstOpen = list.find(s => status(s) !== 'done') || list[0]; VIEW = { phase: +ph, step: firstOpen.id }; render(); window.scrollTo({ top: 0 }); }
+function status(st) { try { return st.status ? st.status(CUR.trip.d) : ''; } catch (e) { return ''; } }
+
+function render() {
+  pendingRender = false;
+  const keepFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.b : null;
+  const sy = window.scrollY;
+  $('#topTrip').classList.toggle('hide', !CUR);
+  $('#exportBtn').classList.toggle('hide', !CUR);
+  if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
+  $('#tripTitle').textContent = tripName(CUR.trip);
+  const d = CUR.trip.d;
+  const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
+  let h = `<nav class="phases">${phases.map(([k, l]) => { const list = STEPS.filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
+    return `<button data-phase="${k}" class="${VIEW.phase === k ? 'active' : ''}">${k === 'cockpit' ? '' : `<span class="pnum${done ? ' ok' : ''}">${done ? '✓' : k}</span>`}${l}</button>`; }).join('')}</nav>`;
+  if (VIEW.phase === 'cockpit') h += renderCockpit();
+  else {
+    const list = STEPS.filter(s => s.phase === VIEW.phase), st = list.find(s => s.id === VIEW.step) || list[0], i = list.indexOf(st);
+    const all = STEPS.indexOf(st), prev = STEPS[all - 1], next = STEPS[all + 1];
+    let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
+    h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
+      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${st.intro}</p>` : ''}</div></div>
+      ${body}
+      <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
+  }
+  $('#main').innerHTML = h;
+  window.scrollTo(0, sy);
+  const act = $('.steps button.active'); if (act && act.parentElement.scrollWidth > act.parentElement.clientWidth) act.parentElement.scrollLeft = act.offsetLeft - 20;
+  if (keepFocus) { const el = $(`[data-b="${CSS.escape(keepFocus)}"]`); if (el && el.type !== 'checkbox') { el.focus({ preventScroll: true }); } }
+}
+
+// ---------- Startseite ----------
+async function renderHome() {
+  CUR = null; CALC = null; $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
+  const trips = (await DB.all('trips')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const hasVorlage = !!(await DB.get('files', 'vorlage'));
+  let h = `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
+  <div class="grid g2" style="margin-bottom:24px">
+    <div class="drop" id="drop" data-act="pick"><svg class="hi" style="width:30px;height:30px;color:var(--ui)" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg><b>Planungsdatei öffnen</b><span class="muted small">Excel-Datei (Schulfahrtentool) hierher ziehen oder antippen.<br>Auch eine schon ausgefüllte Datei oder eine Sicherung (.fahrt) lässt sich öffnen.</span></div>
+    <div class="card"><h2>Neue Fahrt ohne Datei</h2><p class="muted small just">${hasVorlage ? 'Auf diesem Gerät ist eine leere Vorlage gespeichert. Damit lässt sich sofort eine neue Fahrt anlegen.' : 'Sobald einmal eine leere Planungsdatei geöffnet wurde, merkt sich die App diese Vorlage. Danach lassen sich neue Fahrten auch ohne Datei anlegen.'}</p>
+    <button class="btn${hasVorlage ? ' primary' : ''}" data-act="newFromVorlage"${hasVorlage ? '' : ' disabled'}>${ICON.plus}Neue Fahrt anlegen</button></div>
+  </div>`;
+  if (trips.length) {
+    h += `<div class="trips">${trips.map(t => { const p = progress(t.d);
+      return `<div class="card trip" data-act="open" data-id="${t.id}"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${esc(tripName(t))}</h2><button class="x" data-act="delTrip" data-id="${t.id}" title="Fahrt löschen">${ICON.trash}</button></div>
+      <div class="muted small">${t.d.von ? fmtDate(t.d.von) + (t.d.bis && t.d.bis !== t.d.von ? ' – ' + fmtDate(t.d.bis) : '') : 'Datum noch offen'}${t.d.klassen ? ' · ' + esc(t.d.klassen) : ''}</div>
+      <div class="phbars">${p.map((x, i) => `<div><div class="bar"><i style="width:${Math.round(x * 100)}%"></i></div>${['Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][i]}</div>`).join('')}</div>
+      <div class="muted tiny">Datei: ${esc(t.fileName || '–')} · zuletzt geändert ${new Date(t.updated || t.created).toLocaleDateString('de-DE')}</div></div>`; }).join('')}</div>`;
+  } else h += `<div class="card"><h2>So geht’s</h2><ol class="just" style="margin:8px 0 0;padding-left:20px;line-height:1.7">
+    <li>Die Planungsdatei der Fahrt öffnen (die Excel-Datei aus dem Fahrtenordner).</li>
+    <li>Der Assistent stellt die Fragen der Reihe nach und rechnet sofort mit den Formeln der Datei.</li>
+    <li>Elternbriefe zum Kopieren für IServ, Einverständniserklärung zum Drucken.</li>
+    <li>„Excel speichern“ liefert genau diese Datei zurück – ausgefüllt. Excel rechnet beim Öffnen alles neu.</li></ol></div>`;
+  $('#main').innerHTML = h;
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+}
+function progress(d) { return [1, 2, 3, 4].map(ph => { const list = STEPS.filter(s => s.phase === ph); if (!list.length) return 0; const saved = CUR; return list.filter(s => { try { return s.status && s.status(d) === 'done'; } catch (e) { return false; } }).length / list.length; }); }
+
+// ---------- Dateien öffnen ----------
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
+async function openFile(f) {
+  try {
+    const buf = await f.arrayBuffer();
+    if (/\.fahrt$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) return restoreBackup(buf);
+    const book = await XL.load(buf);
+    if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
+    const ver = (book.cells.Checkliste && book.cells.Checkliste.get('E2') || {}).v || '';
+    const d = MODEL.readState(book);
+    const empty = !d.ziel && !d.art && !d.schueler.length && !d.ausgaben.length;
+    if (empty) await DB.put('files', 'vorlage', buf);
+    const trip = { id: MODEL.uid(), fileName: f.name, version: ver, created: Date.now(), updated: Date.now(), d };
+    await DB.put('files', trip.id, buf); await DB.put('trips', trip.id, trip);
+    await openTrip(trip.id);
+    if (ver && !/2\.1/.test(ver)) dialog(`<h2>Andere Version der Vorlage</h2><p class="just">Die App kennt die Vorlage „Version 2.1“. Diese Datei meldet „${esc(ver)}“. Die App rechnet trotzdem mit den Formeln dieser Datei; bitte die gespeicherte Excel-Datei aber besonders sorgfältig prüfen.</p>`);
+    else toast(empty ? 'Leere Planungsdatei geöffnet – Vorlage auf diesem Gerät gemerkt' : 'Ausgefüllte Datei eingelesen');
+  } catch (e) { console.error(e); dialog(`<h2>Datei nicht lesbar</h2><p>${esc(e.message)}</p>`); }
+}
+async function openTrip(id) {
+  const trip = await DB.get('trips', id), buf = await DB.get('files', id);
+  if (!trip || !buf) { toast('Fahrt nicht gefunden'); return; }
+  const book = await XL.load(buf);
+  trip.d = Object.assign(MODEL.blank(), trip.d);
+  CUR = { trip, book }; CALC = null;
+  VIEW = { phase: 'cockpit' }; render(); window.scrollTo({ top: 0 });
+}
+
+// ---------- Excel speichern ----------
+function download(bytes, name, type) {
+  const blob = new Blob([bytes], { type: type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+async function exportExcel(extra, name) {
+  const d = CUR.trip.d; CALC = null;
+  const c = MODEL.calc(CUR.book, d, extra);
+  const bytes = await XL.write(CUR.book, c.edits);
+  download(bytes, name || CUR.trip.fileName || (tripName(CUR.trip) + '.xlsx'));
+  if (!extra) { d.done.lastExport = todayIso(); dirty(); }
+  toast('Excel-Datei gespeichert. Excel rechnet beim Öffnen alles neu.', 4000);
+}
+ACT.export = () => exportExcel();
+$('#exportBtn').onclick = () => exportExcel();
+ACT.pick = () => $('#fileIn').click();
+ACT.open = (el, e) => { if (e.target.closest('[data-act="delTrip"]')) return; openTrip(el.dataset.id); };
+ACT.delTrip = async (el, e) => { e.stopPropagation(); const t = await DB.get('trips', el.dataset.id);
+  dialog(`<h2>Fahrt löschen?</h2><p>„${esc(tripName(t))}“ wird mit allen Angaben von diesem Gerät gelöscht. Die Excel-Datei im Fahrtenordner bleibt unberührt.</p><div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="delOk">Löschen</button></div>`);
+  $('#delOk').onclick = async () => { await DB.del('trips', t.id); await DB.del('files', t.id); $('#dlg').close(); renderHome(); toast('Fahrt gelöscht'); }; };
+ACT.newFromVorlage = async () => { const buf = await DB.get('files', 'vorlage'); if (!buf) return; const trip = { id: MODEL.uid(), fileName: 'Planungsdatei.xlsx', version: '', created: Date.now(), updated: Date.now(), d: MODEL.blank() };
+  await DB.put('files', trip.id, buf); await DB.put('trips', trip.id, trip); await openTrip(trip.id); toast('Neue Fahrt angelegt. Den Dateinamen vergibt die App beim Speichern.'); };
+ACT.copy = async (el) => { const src = document.getElementById(el.dataset.src); const t = src ? src.innerText : (el.dataset.text || ''); try { await navigator.clipboard.writeText(t); toast('Kopiert'); } catch (e) { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); toast('Kopiert'); } };
+
+// ---------- Sicherung (.fahrt) ----------
+ACT.backup = async () => { const buf = await DB.get('files', CUR.trip.id); const b64 = btoa(Array.from(new Uint8Array(buf), c => String.fromCharCode(c)).join(''));
+  download(JSON.stringify({ app: 'Fahrten-Manager', v: 1, trip: CUR.trip, file: b64 }), tripName(CUR.trip).replace(/[^\wäöüÄÖÜß .-]/g, '') + '.fahrt', 'application/json'); toast('Sicherung gespeichert'); };
+async function restoreBackup(buf) {
+  const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app !== 'Fahrten-Manager') throw new Error('Keine Sicherung des Fahrten-Managers');
+  const bin = atob(j.file), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const trip = j.trip; const exists = await DB.get('trips', trip.id); if (exists) trip.id = MODEL.uid();
+  await DB.put('files', trip.id, u.buffer); await DB.put('trips', trip.id, trip); await openTrip(trip.id); toast('Sicherung wiederhergestellt');
+}
+ACT.reimport = () => { dialog(`<h2>Excel-Datei neu einlesen</h2><p class="just">Liest eine (z. B. in Excel geänderte) Planungsdatei dieser Fahrt neu ein. Alle Angaben in der App werden durch die Werte aus der Datei ersetzt; die Häkchen „erledigt“ bleiben erhalten.</p><div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="reOk">Datei wählen …</button></div>`);
+  $('#reOk').onclick = () => { $('#dlg').close(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const buf = await f.arrayBuffer(); const book = await XL.load(buf); const d = MODEL.readState(book); d.done = CUR.trip.d.done; CUR.trip.d = d; CUR.trip.fileName = f.name; CUR.book = book; await DB.put('files', CUR.trip.id, buf); dirty(); render(); toast('Datei neu eingelesen'); }; inp.click(); }; };
+
+// ---------- Hilfe ----------
+$('#helpBtn').onclick = () => dialog(`<h2>Hilfe</h2>
+<p class="just"><b>Wie arbeitet die App?</b> Sie öffnet die Excel-Planungsdatei (Schulfahrtentool) und fragt alles ab, was dort in die grünen Felder gehört – verständlich formuliert und in der richtigen Reihenfolge. Gerechnet wird mit den Formeln aus der Datei selbst; die Ergebnisse stimmen deshalb mit Excel überein.</p>
+<p class="just"><b>Excel speichern</b> schreibt die Angaben in genau die Eingabezellen der Originaldatei. Formeln, Blattschutz, Auswahllisten und Layout bleiben unverändert. Excel rechnet beim Öffnen neu (die Vorschau im Finder/auf dem iPad zeigt evtl. noch alte Zwischenwerte).</p>
+<p class="just"><b>Daten:</b> Alles bleibt lokal auf diesem Gerät (Browser-Speicher). Zum Wechsel auf ein anderes Gerät: Excel speichern und dort öffnen, oder unter „Übersicht“ eine Sicherung (.fahrt) anlegen.</p>
+<p class="just"><b>Reihenfolge:</b> Die Schritte folgen der Checkliste der Datei. Häkchen bei „erledigt“ helfen beim Überblick, sind aber freiwillig.</p>
+<p class="muted small">Version ${(VERSION_FALLBACK / 100).toFixed(2)}</p>`);
+$('#brand').onclick = () => { if (CUR) { saveTrip(); } VIEW = { phase: 'home' }; renderHome(); };
+$('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
+
+// ---------- Update-Hinweis (wie im Classroom-Manager) ----------
+(() => {
+  if (location.protocol === 'file:') return;
+  const mine = VERSION_FALLBACK, lbl = n => (n / 100).toFixed(2); let last = 0;
+  async function remote() { const r = await fetch('sw.js?update-check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 0; const m = /VERSION\s*=\s*(\d+)/.exec(await r.text()); return m ? +m[1] : 0; }
+  async function update() { try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch (e) {} setTimeout(() => location.reload(), 800); }
+  async function check() {
+    if (document.visibilityState !== 'visible' || Date.now() - last < 60000) return; last = Date.now();
+    try { const n = await remote(); if (!n || n <= mine || sessionStorage.getItem('fm-later') === String(n) || $('.cu-banner')) return;
+      const bar = document.createElement('div'); bar.className = 'cu-banner'; bar.innerHTML = `<span>Neue <b>Version ${lbl(n)}</b> verfügbar (installiert: ${lbl(mine)}). Deine Daten bleiben erhalten.</span><span class="flex"><button class="cu-now">Jetzt aktualisieren</button><button class="cu-later">Später</button></span>`;
+      bar.querySelector('.cu-now').onclick = () => { saveTrip(); update(); }; bar.querySelector('.cu-later').onclick = () => { sessionStorage.setItem('fm-later', String(n)); bar.remove(); };
+      $('header.top').after(bar); } catch (e) {}
+  }
+  setTimeout(check, 4000); setInterval(check, 30 * 60000); document.addEventListener('visibilitychange', check);
+})();
+
+// ---------- Die Schritte des Assistenten ----------
+const has = v => v != null && v !== '';
+const P = () => CUR.trip.d;
+const pers = id => MODEL.personById(P(), id);
+const fullName = p => p ? [p.anrede, p.titel, p.vorname, p.nachname].filter(Boolean).join(' ') : '';
+const L = MODEL.LISTS;
+
+function kostenTabelle(kind, base) { // kind: 'aus'|'ein'; base: 'ausgaben'|'abrAusgaben' …
+  const d = P(), rows = d[base] || [], isAus = kind === 'aus', sh = base.startsWith('abr') ? 'Abrechnung' : 'Kostenplan', r0 = isAus ? 26 : 14, max = isAus ? 15 : 8;
+  const artSel = (i, x) => `<select data-b="${base}.${i}.art"><option value="">Art …</option>${L.kostenart.map(a => `<option value="${a}"${x.art === a ? ' selected' : ''}>${a} – ${esc(MODEL.KOSTENART_TEXT[a])}</option>`).join('')}</select>`;
+  const zus = (i, x) => `<select data-b="${base}.${i}.zuschuss"><option value=""></option><option value="ja"${x.zuschuss === 'ja' ? ' selected' : ''}>ja</option><option value="nein"${x.zuschuss === 'nein' ? ' selected' : ''}>nein</option></select>`;
+  let h = `<div class="tbl-wrap"><table><thead><tr><th style="min-width:220px">${isAus ? 'Ausgabe' : 'Einnahme'}</th><th>${isAus ? 'Art' : 'Zuschuss Dritter?'}</th><th class="num">Betrag für<br>die Gruppe</th><th class="num">pro<br>Schüler/in</th><th class="num">pro<br>Lehrkraft</th><th class="num">Gesamt</th><th class="num">pro Person</th><th></th></tr></thead><tbody>`;
+  rows.forEach((x, i) => { const r = r0 + i;
+    h += `<tr><td><input type="text" data-b="${base}.${i}.text" value="${esc(x.text)}" placeholder="${isAus ? 'z. B. Busfahrt' : 'z. B. Zuschuss Förderverein'}"></td><td style="min-width:${isAus ? 210 : 90}px">${isAus ? artSel(i, x) : zus(i, x)}</td>
+    <td class="num">${x.art === 'RRV' ? '<span class="muted tiny">nur pro Person</span>' : `<input type="text" inputmode="decimal" class="num" data-t="num" data-live-in data-b="${base}.${i}.gruppe" value="${esc(numDe(x.gruppe))}">`}</td>
+    <td class="num"><input type="text" inputmode="decimal" class="num" data-t="num" data-live-in data-b="${base}.${i}.sus" value="${esc(numDe(x.sus))}"></td>
+    <td class="num"><input type="text" inputmode="decimal" class="num" data-t="num" data-live-in data-b="${base}.${i}.lk" value="${esc(numDe(x.lk))}"></td>
+    <td class="num">${UI.live(sh, 'G' + r, 'eur')}</td><td class="num">${UI.live(sh, 'H' + r, 'eur')}</td><td><button class="x" data-act="delRow" data-list="${base}" data-i="${i}" title="Zeile löschen">×</button></td></tr>`; });
+  h += `<tr class="sum"><td colspan="5">Summe ${isAus ? 'Ausgaben' : 'Einnahmen (ohne Teilnahmebeiträge)'}</td><td class="num"><span data-livefn="${kind}Sum_${base}">${LIVE[kind + 'Sum_' + base] ? LIVE[kind + 'Sum_' + base]() : ''}</span></td><td></td><td></td></tr></tbody></table></div>`;
+  h += rows.length < max ? `<div style="margin-top:8px" class="flex"><button class="btn sm" data-act="addRow" data-list="${base}">${ICON.plus}${isAus ? 'Ausgabe' : 'Einnahme'} hinzufügen</button>${isAus ? '<span class="muted tiny">Gruppenbetrag ODER Einzelbeträge pro Person eintragen.</span>' : ''}</div>` : '';
+  return h;
+}
+const sumRows = (sh, r0, r1) => { let s = 0; for (let r = r0; r <= r1; r++) { const v = V(sh, 'G' + r); if (isNum(v)) s += v; } return s; };
+LIVE.ausSum_ausgaben = () => eur(sumRows('Kostenplan', 26, 40));
+LIVE.einSum_einnahmen = () => eur(sumRows('Kostenplan', 14, 21));
+LIVE.ausSum_abrAusgaben = () => eur(sumRows('Abrechnung', 26, 40));
+LIVE.einSum_abrEinnahmen = () => eur(sumRows('Abrechnung', 14, 21));
+ACT.addRow = el => { const d = P(), k = el.dataset.list; if (!d[k]) d[k] = JSON.parse(JSON.stringify(k === 'abrAusgaben' ? d.ausgaben : k === 'abrEinnahmen' ? d.einnahmen : [])); d[k].push(k.toLowerCase().includes('aus') ? { text: '', art: '', gruppe: null, sus: null, lk: null } : { text: '', zuschuss: '', gruppe: null, sus: null, lk: null }); dirty(); render(); };
+ACT.delRow = el => { const d = P(); d[el.dataset.list].splice(+el.dataset.i, 1); dirty(); render(); };
+
+// ---- Personen ----
+function personCard(p, i) {
+  const b = `personen.${i}`;
+  return `<div class="card" style="padding:14px 16px;margin:10px 0"><div class="row">
+    ${UI.f('Anrede', `<select data-b="${b}.anrede"><option value=""></option>${['Herr', 'Frau'].map(a => `<option${p.anrede === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`)}
+    ${UI.f('Titel', `<input type="text" class="w-s" data-b="${b}.titel" value="${esc(p.titel || '')}" placeholder="Dr.">`)}
+    ${UI.f('Vorname', `<input type="text" class="w-m" data-b="${b}.vorname" value="${esc(p.vorname)}">`)}
+    ${UI.f('Nachname', `<input type="text" class="w-m" data-b="${b}.nachname" value="${esc(p.nachname)}">`)}
+    ${UI.f('Kürzel', `<input type="text" class="w-s" data-b="${b}.kuerzel" value="${esc(p.kuerzel)}">`)}
+    <button class="x" data-act="delPerson" data-i="${i}" title="Person entfernen" style="margin-bottom:6px">×</button></div>
+    <div class="flex" style="margin-top:6px">${UI.bool(b + '.bp', 'Externe Begleitperson (keine Lehrkraft)')}${UI.bool(b + '.keineAussetzung', 'Keine Zahlungsaussetzung', 'Nur ankreuzen, wenn die Person ihren Beitrag wie die Schüler/innen selbst einzahlt.')}</div></div>`;
+}
+ACT.addPerson = () => { P().personen.push({ id: MODEL.uid(), anrede: '', titel: '', vorname: '', nachname: '', kuerzel: '', geb: '', bp: false, keineAussetzung: false, trennungsgeld: false, rlsb: null, rkr: {} }); dirty(); render(); };
+ACT.delPerson = el => { const d = P(), p = d.personen[+el.dataset.i]; d.personen.splice(+el.dataset.i, 1); d.gruppen.forEach(g => { if (g.lk1 === p.id) g.lk1 = ''; if (g.lk2 === p.id) g.lk2 = ''; }); dirty(); render(); };
+ACT.addGroup = () => { P().gruppen.push({ klasse: '', lk1: '', lk2: '' }); dirty(); render(); };
+ACT.delGroup = el => { P().gruppen.splice(+el.dataset.i, 1); dirty(); render(); };
+const personOpts = (path) => { const v = getP(P(), path) || ''; return `<select data-b="${path}"><option value="">–</option>${P().personen.map(p => `<option value="${p.id}"${p.id === v ? ' selected' : ''}>${esc(fullName(p) || '(ohne Namen)')}</option>`).join('')}</select>`; };
+
+// ---- Schülerliste ----
+function parseList(txt, order) {
+  const out = [];
+  for (let line of txt.split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    let parts = line.includes('\t') ? line.split('\t') : line.includes(';') ? line.split(';') : null;
+    let name = '', vorname = '', klasse = '', g = '';
+    if (!parts) { const m = /^([^,]+),\s*(.+)$/.exec(line); if (m) parts = [m[1], ...m[2].split(/\s+/)]; else parts = line.split(/\s+/); if (!m && order === 'vn') { /* Vorname Nachname */ } }
+    parts = parts.map(s => s.trim()).filter(Boolean);
+    const rest = [];
+    for (const t of parts) { if (/^(m|w|d|männlich|weiblich|divers)$/i.test(t)) g = { m: 'männlich', w: 'weiblich', d: 'divers' }[t[0].toLowerCase()]; else if (/^(\d{1,2}[a-zA-Z]{0,2}|[A-Z]{1,3}\d[a-z]?\d{0,2}|Jg\.?\s*\d+)$/.test(t) && rest.length >= 2) klasse = t; else rest.push(t); }
+    if (line.includes(',') && !line.includes('\t') && !line.includes(';')) { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
+    else if (parts.length > 1 && (line.includes('\t') || line.includes(';'))) { name = rest[0] || ''; vorname = rest[1] || ''; if (!klasse && rest[2]) klasse = rest[2]; }
+    else if (order === 'vn') { name = rest[rest.length - 1] || ''; vorname = rest.slice(0, -1).join(' '); }
+    else { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
+    if (name || vorname) out.push({ name, vorname, klasse, geschlecht: g });
+  }
+  return out;
+}
+ACT.pasteList = () => {
+  dialog(`<h2>Schülerliste einfügen</h2><p class="muted small just">Eine Zeile pro Schüler/in. Am einfachsten aus Excel kopieren (Spalten Name, Vorname, Klasse, Geschlecht) oder aus einer PDF-Liste im Format „Nachname, Vorname“. Klasse (z. B. 10b) und Geschlecht (m/w/d) werden erkannt, wenn sie in der Zeile stehen.</p>
+  <div class="flex" style="margin:8px 0"><span class="small muted">Ohne Komma bedeutet die Reihenfolge:</span><select id="plOrder"><option value="nv">Nachname Vorname</option><option value="vn">Vorname Nachname</option></select></div>
+  <div class="flex" style="margin:8px 0"><span class="small muted">Klasse für alle (falls nicht in der Liste):</span><input type="text" id="plKl" class="w-s" placeholder="10a"></div>
+  <textarea id="plTxt" rows="10" placeholder="Muster, Anna\tw\nBeispiel, Ben\tm"></textarea><div id="plPrev" class="small muted" style="margin-top:6px"></div>
+  <div class="flex" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="plOk">Übernehmen</button></div>`);
+  const prev = () => { const l = parseList($('#plTxt').value, $('#plOrder').value); $('#plPrev').textContent = l.length ? `${l.length} Einträge erkannt, z. B. Name „${l[0].name}“, Vorname „${l[0].vorname}“${l[0].klasse ? ', Klasse ' + l[0].klasse : ''}${l[0].geschlecht ? ', ' + l[0].geschlecht : ''}` : ''; };
+  $('#plTxt').oninput = prev; $('#plOrder').onchange = prev;
+  $('#plOk').onclick = () => { const l = parseList($('#plTxt').value, $('#plOrder').value), kl = $('#plKl').value.trim(); const d = P();
+    l.forEach(x => d.schueler.push({ id: MODEL.uid(), name: x.name, vorname: x.vorname, klasse: x.klasse || kl, geschlecht: x.geschlecht, geb: '', but: false, e1: null, e2: null, e3: null, teilnahme: 'ja', rueck: '', teilSpende: null, stornoRRV: null, stornoKosten: null }));
+    $('#dlg').close(); dirty(); render(); toast(l.length + ' Schüler/innen übernommen'); };
+};
+ACT.addStudent = () => { P().schueler.push({ id: MODEL.uid(), name: '', vorname: '', klasse: '', geschlecht: '', geb: '', but: false, e1: null, e2: null, e3: null, teilnahme: 'ja', rueck: '', teilSpende: null, stornoRRV: null, stornoKosten: null }); dirty(); render(); };
+ACT.delStudent = el => { P().schueler.splice(+el.dataset.i, 1); dirty(); render(); };
+ACT.sortStudents = () => { P().schueler.sort((a, b) => (a.klasse || '').localeCompare(b.klasse || '', 'de') || a.name.localeCompare(b.name, 'de') || a.vorname.localeCompare(b.vorname, 'de')); dirty(); render(); };
+ACT.setG = el => { const x = P().schueler[+el.dataset.i]; x.geschlecht = x.geschlecht === el.dataset.v ? '' : el.dataset.v; dirty(); render(); };
+ACT.payQuick = el => { const d = P(), x = d.schueler[+el.dataset.i], k = el.dataset.k; x[k] = +el.dataset.v; dirty(); render(); };
+ACT.takeCounts = () => { const d = P(), l = d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'); d.susM = l.filter(x => x.geschlecht === 'männlich').length; d.susW = l.filter(x => x.geschlecht === 'weiblich').length + l.filter(x => x.geschlecht === 'divers').length; dirty(); render(); toast('Anzahl im Kostenplan aktualisiert'); };
+ACT.copyPlan = () => { const d = P(); d.abrEinnahmen = JSON.parse(JSON.stringify(d.einnahmen)); d.abrAusgaben = JSON.parse(JSON.stringify(d.ausgaben)); dirty(); render(); toast('Werte aus dem Kostenplan übernommen'); };
+ACT.setRueckAll = el => { const d = P(); d.schueler.forEach(x => { if (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') return; if (el.dataset.mode === 'but' && x.but) x.rueck = 'voll'; if (el.dataset.mode === 'rest' && !x.rueck) x.rueck = x.but ? 'voll' : 'spende'; }); dirty(); render(); };
+ACT.exportRKR = el => { const d = P(), p = pers(el.dataset.id); exportExcel({ rkrId: p.id }, `RKR ${p.nachname} - ${CUR.trip.fileName || tripName(CUR.trip) + '.xlsx'}`); };
+ACT.printErkl = () => printErklaerung();
+ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
+
+// ---------- Schritte ----------
+const STEPS = [
+// ===== Phase 1: Planung =====
+{ id: 'vor', phase: 1, title: 'Vorüberlegungen', sub: 'Absprachen & Angebote',
+  intro: 'Bevor Zahlen eingetragen werden: kurz mit allen Beteiligten abstimmen und Angebote einholen.',
+  status: d => ['c1', 'c3', 'c4', 'c5'].every(k => d.done[k]) ? 'done' : '',
+  render: d => UI.todo('c1', 'Mit den mitreisenden Klassenleitungen/Lehrkräften abgesprochen') + UI.orig([['B', 5]]) +
+    UI.todo('c2', 'Planungsdatei liegt im Gruppenordner', 'Diese Datei wurde hier geöffnet.') + UI.orig([['B', 7]]) +
+    UI.todo('c3', 'Zeitraum mit der zuständigen Koordination abgesprochen') + UI.orig([['B', 9]]) +
+    UI.todo('c4', 'Angebote eingeholt (am besten mindestens drei per Mail)', 'Auch eine Absage zählt als Angebot.') + UI.orig([['B', 11]]) +
+    UI.todo('c5', 'Günstigstes Angebot ausgewählt (ggf. nachverhandelt)') + UI.orig([['B', 13]]) },
+{ id: 'eck', phase: 1, title: 'Eckdaten der Fahrt', sub: 'Art, Ziel, Datum, Klassen',
+  status: d => d.art && d.ziel && d.von && d.klassen && d.land ? 'done' : '',
+  render: d => {
+    const dauer = d.von && d.bis ? daysBetween(d.von, d.bis) + 1 : d.von ? 1 : 0;
+    return UI.q('Welche Art von Fahrt ist es?', '', UI.chips('art', L.art)) +
+      (d.art === 'Sonstiges' ? UI.q('Welche sonstige Schulveranstaltung?', 'Erscheint im Antrag auf Genehmigung.', UI.text('sonstigeArt')) : '') +
+      UI.q('Wohin geht es?', 'Der Ort erscheint in allen Elternbriefen und im Antrag.', `<div class="row">${UI.f('Wort davor im Elternbrief', UI.sel('praep', L.praep, { empty: '–' }))}${UI.f('Ziel', UI.text('ziel', { ph: 'z. B. Hamburg', cls: 'w-m' }))}</div>
+        <div class="orig">Im Brief steht dann: „… ${esc(d.art === 'Kennenlerntage' ? 'zu den Kennenlerntagen' : 'zur ' + (d.art || 'Klassenfahrt'))} ${esc(d.praep || 'nach')} ${esc(d.ziel || 'Ziel')}“</div>`) +
+      UI.q('Wann?', 'Bei einer Tagesfahrt nur das erste Datum eintragen.', `<div class="row">${UI.f('am / vom', UI.date('von'))}${UI.f('bis', UI.date('bis', { min: d.von }))}<span class="muted small" style="padding-bottom:10px">${dauer ? dauer + (dauer === 1 ? ' Tag' : ' Tage') : ''}</span></div>` + (d.bis && d.von && d.bis < d.von ? UI.msg('bad', 'Das Ende liegt vor dem Beginn.') : '')) +
+      UI.q('Inland oder Ausland?', 'Wichtig für Genehmigung, Tagegeld und Ausweispflicht.', UI.seg('land', L.land)) +
+      UI.q('Welche Klassen/Kurse fahren mit?', 'So wie es oben im Kostenplan stehen soll, z. B. „10a, 10b“ oder „Jg. 12, EK1e28“.', UI.text('klassen', { ph: '10a, 10b' }));
+  } },
+{ id: 'beg', phase: 1, title: 'Begleitung', sub: 'Lehrkräfte & Begleitpersonen',
+  intro: 'Wer begleitet die Fahrt? Pro Klasse/Kurs gibt es eine verantwortliche Person (meist die Klassenleitung) und ggf. eine zweite.',
+  status: d => d.gruppen.some(g => MODEL.personById(d, g.lk1)) && d.personen.every(p => p.anrede && p.nachname) ? 'done' : '',
+  render: d => {
+    let h = `<h3>Personen</h3>` + d.personen.map(personCard).join('') + `<button class="btn sm" data-act="addPerson">${ICON.plus}Person hinzufügen</button>`;
+    h += `<h3 style="margin-top:24px">Klassen/Kurse und Aufsicht</h3><p class="muted small just">Die erste Person der ersten Zeile gilt als verantwortliche Lehrkraft der Fahrt (Kostenplan, Unterschriften, Briefe).</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Klasse/Kurs</th><th>verantwortlich</th><th>2. Lehrkraft/Begleitperson</th><th></th></tr></thead><tbody>${d.gruppen.map((g, i) => `<tr><td><input type="text" data-b="gruppen.${i}.klasse" value="${esc(g.klasse)}" placeholder="10a"></td><td>${personOpts(`gruppen.${i}.lk1`)}</td><td>${personOpts(`gruppen.${i}.lk2`)}</td><td><button class="x" data-act="delGroup" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table></div>
+      ${d.gruppen.length < 5 ? `<button class="btn sm" style="margin-top:8px" data-act="addGroup">${ICON.plus}Klasse/Kurs hinzufügen</button>` : ''}`;
+    const v = MODEL.verantwortlich(d);
+    if (v) h += UI.msg('info', `Verantwortlich: <b>${esc(fullName(v))}</b> · weitere Lehrkräfte im Kostenplan: ${esc(MODEL.alleLk(d).filter(p => p !== v).map(p => p.kuerzel || p.nachname).join(', ') || '–')}`);
+    const ohne = d.personen.filter(p => !d.gruppen.some(g => g.lk1 === p.id || g.lk2 === p.id));
+    if (ohne.length) h += UI.msg('warn', 'Noch keiner Klasse zugeordnet: ' + ohne.map(p => esc(fullName(p) || '(ohne Namen)')).join(', ') + '. Nur zugeordnete Personen erscheinen im Antrag und in den Briefen.');
+    return h + UI.excel([['Angaben', 'B40']]);
+  } },
+{ id: 'anz', phase: 1, title: 'Teilnehmerzahl', sub: 'geplante Anzahl',
+  intro: 'Die Kosten pro Person hängen von der Anzahl ab. Vor der Anmeldung reicht eine gute Schätzung – später lässt sie sich aus der Teilnehmerliste übernehmen.',
+  status: d => has(d.susM) || has(d.susW) ? 'done' : '',
+  render: d => UI.q('Wie viele Schülerinnen und Schüler fahren voraussichtlich mit?', '', `<div class="row">${UI.f('männlich', UI.num('susM'))}${UI.f('weiblich', UI.num('susW'))}</div>`) +
+    UI.q('Begleitung', 'Ergibt sich aus dem Schritt „Begleitung“.', `<div class="muted">${MODEL.alleLk(d).length} Person(en): ${MODEL.alleLk(d).filter(p => MODEL.gender(p) === 'männlich').length} männlich, ${MODEL.alleLk(d).filter(p => MODEL.gender(p) === 'weiblich').length} weiblich</div>`) +
+    UI.msg('info', `Teilnehmende insgesamt: <b>${UI.live('Kostenplan', 'H9', 'int')}</b>`) },
+{ id: 'kos', phase: 1, title: 'Kosten', sub: 'Ausgaben & Zuschüsse',
+  intro: 'Alle erwarteten Kosten eintragen. Freiplätze und Einzelzimmer der Lehrkräfte werden auf alle Teilnehmenden umgelegt.',
+  status: d => d.ausgaben.some(x => x.art && (has(x.gruppe) || has(x.sus) || has(x.lk))) ? 'done' : '',
+  render: d => {
+    const pausch = d.ausgaben.some(x => ['P', 'Fk/Ü', 'Fk/Nk', 'Ü/Nk'].includes(x.art));
+    return `<h3>Ausgaben</h3>` + kostenTabelle('aus', 'ausgaben') +
+      `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--ui)">Welche Art passt?</summary><div class="small muted just" style="margin-top:6px">
+      <b>Einzelpreise</b> (Fk Fahrtkosten, Ü Übernachtung, Nk Nebenkosten wie Eintritte, RRV Reiserücktrittsversicherung): jede Position getrennt. Die RRV immer pro Person eintragen.<br>
+      <b>P Pauschalreise</b>: Fahrt, Übernachtung und Nebenkosten kommen als eine Summe vom Reisebüro.<br>
+      <b>Pauschalen Fk/Ü, Fk/Nk, Ü/Nk</b>: zwei Bestandteile pauschal, der dritte getrennt.<br>
+      Achtung bei Nebenkosten: Lehrkräfte bekommen als Nebenkostenpauschale nur bis 10 € am Tag und höchstens 30 € je Woche erstattet. Bei Pauschalen werden die tatsächlichen Nebenkosten voll erstattet – der Veranstalter muss dann bescheinigen, dass er die Bestandteile nicht einzeln ausweisen kann.<br>
+      PKW nur in zwingenden Fällen (0,25 €/km, gesondert genehmigen lassen); die Kosten werden auf alle umgelegt.</div></details>` +
+      (pausch ? UI.q('Enthalten die Pauschalen Eintritte?', 'Wichtig für die spätere Reisekostenabrechnung der Lehrkräfte.', UI.yn('eintritte')) : '') +
+      `<h3>Einnahmen</h3><p class="muted small">Zuschüsse von Gemeinde, Förderverein, Austauschwerk usw. (die Teilnahmebeiträge kommen im nächsten Schritt).</p>` + kostenTabelle('ein', 'einnahmen') +
+      UI.excel([['Kostenplan', 'A24']].filter(() => /^Fehler/.test(VS('Kostenplan', 'A24'))));
+  } },
+{ id: 'bei', phase: 1, title: 'Teilnahmebeitrag', sub: 'Kosten pro Person',
+  intro: 'Die Datei teilt die Ausgaben (abzüglich Zuschüsse) durch alle Teilnehmenden. Der Beitrag sollte etwas darüber liegen, damit ein kleiner Puffer bleibt.',
+  status: d => has(d.beitrag) ? 'done' : '',
+  render: d => {
+    const k = V('Kostenplan', 'H42'), sug = isNum(k) && k > 0 ? Math.ceil((k + 5) / 5) * 5 : null;
+    return `<div class="grid g3" style="gap:16px;margin-bottom:8px"><div class="card kpi"><div class="l">Ausgaben gesamt</div><div class="v">${UI.live('Kostenplan', 'G41', 'eur')}</div></div>
+      <div class="card kpi"><div class="l">Teilnehmende</div><div class="v">${UI.live('Kostenplan', 'H9', 'int')}</div></div>
+      <div class="card kpi"><div class="l">Reisekosten pro Person</div><div class="v">${UI.live('Kostenplan', 'H42', 'eur')}</div><div class="d">aufgerundet auf volle Cent</div></div></div>` +
+      UI.q('Welchen Teilnahmebeitrag sollen alle zahlen?', 'Empfehlung: ca. 5 bis 15 € Puffer über den Reisekosten.', `<div class="row">${UI.f('Beitrag pro Person (€)', UI.num('beitrag'))}${sug && d.beitrag !== sug ? `<button class="btn sm" data-set="beitrag" data-val="${sug}" style="margin-bottom:4px">${eur(sug)} übernehmen</button>` : ''}</div>`) +
+      `<div data-livefn="restMsg">${LIVE.restMsg()}</div>`;
+  } },
+{ id: 'kpe', phase: 1, title: 'Kostenplan einreichen', sub: 'Genehmigung',
+  status: d => d.done.kpGenehmigt ? 'done' : (d.done.kpMail ? 'warn' : ''),
+  render: d => {
+    const fehlt = []; if (!d.art) fehlt.push('Art der Fahrt'); if (!d.ziel) fehlt.push('Ziel'); if (!d.von) fehlt.push('Datum'); if (!MODEL.verantwortlich(d)) fehlt.push('verantwortliche Lehrkraft'); if (!has(d.beitrag)) fehlt.push('Teilnahmebeitrag');
+    return (fehlt.length ? UI.msg('warn', 'Es fehlt noch: ' + fehlt.join(', ') + '.') : UI.msg('ok', `Kostenplan vollständig: ${eur(V('Kostenplan', 'H42'))} Reisekosten pro Person, Beitrag ${eur(d.beitrag)}.`)) +
+      `<div class="flex" style="margin:14px 0"><button class="btn primary" data-act="export">${ICON.down}Excel speichern</button><span class="muted small">Datei im Fahrtenordner ablegen (vorhandene Datei ersetzen).</span></div>` +
+      UI.todo('kpMail', 'Kostenplan mit allen Belegen im Fahrtenordner abgelegt und Mail zur Genehmigung geschickt') + UI.orig([['B', 15, 16]]) +
+      UI.todo('kpGenehmigt', 'Kostenplan ist genehmigt') + UI.orig([['B', 18]]);
+  } },
+// ===== Phase 2: Anmeldung & Zahlungen =====
+{ id: 'det', phase: 2, title: 'Reisedetails', sub: 'Anbieter, Unterkunft, Verpflegung',
+  intro: 'Diese Angaben stehen später im 1. und 2. Elternbrief.',
+  status: d => d.orga && d.befoerderung && d.verpflegung && (d.orga === 'eigene Organisation' || d.anbieter) ? 'done' : '',
+  render: d => UI.q('Wie ist die Fahrt organisiert?', '', UI.seg('orga', L.orga)) +
+    (d.orga && d.orga !== 'eigene Organisation' ? UI.q('Reiseunternehmen', 'Steht so im Elternbrief: „Wir haben … Angebote miteinander verglichen und uns für das Reiseunternehmen … entschieden“.', `<div class="row">${UI.f('Anzahl Angebote (als Wort)', UI.sel('angebote', ['zwei', 'drei', 'vier', 'fünf', 'sechs', ['ein', 'nur ein Angebot']], { empty: '–' }))}${UI.f('gewähltes Reiseunternehmen', UI.text('anbieter', { cls: 'w-l' }))}</div>`) : '') +
+    UI.q('Hauptbeförderungsmittel', '', UI.chips('befoerderung', L.befoerderung)) +
+    UI.q('Unterkunft', '', `<div class="row">${UI.f('Art', UI.sel('unterkunftArt', L.unterkunft))}${UI.f('Name', UI.text('unterkunftName', { cls: 'w-m' }))}${UI.f('ggf. Stadtteil', UI.text('stadtteil', { cls: 'w-m' }))}</div><div class="orig">Im Brief: „Die Unterbringung erfolgt voraussichtlich ${esc(VS('Angaben', 'B68'))}.“</div>`) +
+    UI.q('Verpflegung', '', UI.chips('verpflegung', L.verpflegung) + (d.verpflegung && d.verpflegung !== 'ohne' ? `<div class="row" style="margin-top:10px">${UI.f('Erste Mahlzeit am Anreisetag', UI.sel('ersteMahlzeit', L.mahlzeit))}${UI.f('Letzte Mahlzeit am Abreisetag', UI.sel('letzteMahlzeit', L.mahlzeit))}</div>` : '')) +
+    UI.q('Was ist im Preis enthalten?', 'Erscheint im Elternbrief unter „enthalten“ bzw. „nicht enthalten“.', `<div class="row">${UI.f('Bettwäsche', UI.seg('bettwaesche', ['ja', 'nein']))}${UI.f('Handtücher', UI.seg('handtuecher', ['ja', 'nein']))}${UI.f('Stadtführung', UI.seg('stadtfuehrung', ['ja', 'nein', 'nicht geplant']))}${UI.f('Eintritte', UI.seg('eintrittLeistung', ['ja', 'teilweise', 'nein', 'nicht geplant']))}</div>`) +
+    UI.excel([['Angaben', 'E26'], ['Angaben', 'E30'], ['Angaben', 'B30'], ['Angaben', 'B34']]) },
+{ id: 'zah', phase: 2, title: 'Zahlungsweise', sub: 'Versicherung, Raten, Fristen',
+  status: d => d.rrv && d.raten && d.ziel1 && (d.raten === 'nein' || (d.ziel2 && d.alternativ)) && !weekend(d.ziel1) && !weekend(d.ziel2) ? 'done' : '',
+  render: d => {
+    const rrvPlan = d.ausgaben.some(x => x.art === 'RRV');
+    let h = UI.q('Schließt die Schule eine Reiserücktrittsversicherung (RRV) ab?', rrvPlan ? 'Im Kostenplan ist eine RRV eingetragen.' : 'Falls ja: im Kostenplan eine Ausgabe der Art „RRV“ (pro Person) eintragen.', UI.yn('rrv')) +
+      UI.excel([['Angaben', 'G7']]);
+    const tage = d.von ? daysBetween(todayIso(), d.von) : null;
+    h += UI.q('Soll in zwei Raten gezahlt werden?', `Bei Beiträgen bis 120 € oder wenn die Fahrt in weniger als 90 Tagen beginnt, ist das meist nicht sinnvoll.${tage != null ? ` Die Fahrt beginnt in ${tage} Tagen.` : ''}`, UI.yn('raten')) + UI.excel([['Angaben', 'A11']]);
+    if (d.raten === 'ja') {
+      h += UI.q('Darf alternativ der Gesamtbetrag auf einmal überwiesen werden?', '', UI.yn('alternativ'));
+      h += UI.q('Höhe der Anzahlung (1. Rate)', `${esc(VS('Angaben', 'A16').replace(/\n/g, ' '))}. Vorschlag der Datei: ${eur(V('Angaben', 'C15'))}. Sind beide Raten gleich hoch, verschiebt die Datei 5 € von der 1. zur 2. Rate.`,
+        `<div class="row">${UI.f('eigene 1. Rate (leer = Vorschlag)', UI.num('rate1'))}${has(d.rate1) ? `<button class="btn sm" data-act="rateDefault" style="margin-bottom:4px">Vorschlag verwenden</button>` : ''}</div>`);
+    }
+    h += `<div data-livefn="rates">${LIVE.rates()}</div>`;
+    h += UI.q(d.raten === 'ja' ? 'Zahlungsziele' : 'Zahlungsziel', 'Das 1. Zahlungsziel sollte etwa 14 Tage nach dem Versand des 1. Elternbriefs liegen und nicht auf ein Wochenende fallen.',
+      `<div class="row">${UI.f(d.raten === 'ja' ? '1. Rate bis' : 'Gesamtbetrag bis', UI.date('ziel1'))}${d.raten === 'ja' ? UI.f('2. Rate bis', UI.date('ziel2', { min: d.ziel1 })) : ''}</div>`) +
+      UI.excel([['Angaben', 'G17'], ['Angaben', 'G20'], ['Angaben', 'E13'], ['Angaben', 'G11']].filter(([s, r]) => !(r === 'G17' && !d.ziel1)));
+    return h;
+  } },
+{ id: 'bes', phase: 2, title: 'Besonderheiten', sub: 'Einverständnisse, Ausweis',
+  intro: 'Daraus entstehen die Zusatzpunkte der Einverständniserklärung.',
+  status: d => d.fahrrad && d.schwimmen && d.ausweis && d.versKarte ? 'done' : '',
+  render: d => UI.q('Ist eine Fahrradtour geplant?', 'Dann wird das Einverständnis zur Radtour abgefragt (Helmpflicht im jeweiligen Bundesland/Land prüfen).', UI.yn('fahrrad')) +
+    UI.q('Ist Schwimmen/Baden geplant?', 'Bei nicht beaufsichtigten Gewässern gelten die „Bestimmungen für den Schulsport“.', UI.yn('schwimmen')) +
+    UI.q('Wird ein Ausweis benötigt?', '', UI.seg('ausweis', L.ausweis)) +
+    UI.q('Soll die Versichertenkarte mitgenommen werden?', '', UI.yn('versKarte')) +
+    UI.q('So erscheinen die Zusatzpunkte in der Erklärung', '', `<div class="letter" style="max-height:none">${esc(VS('Angaben', 'B54'))}</div>`) },
+{ id: 'eb1', phase: 2, title: 'Elternbrief 1', sub: 'Anmeldung & Erklärung',
+  status: d => d.done.eb1 && d.done.erkl2 ? 'done' : (d.done.eb1 ? 'warn' : ''),
+  render: d => {
+    const miss = VS('Elternbrief1', 'E1');
+    let h = UI.q('Bis wann sollen die Eltern zustimmen oder ablehnen?', 'In der Regel bis zu 14 Tage nach Versand.', `<div class="row">${UI.date('frist1', { min: todayIso() })}${!d.frist1 ? `<button class="btn sm" data-set="frist1" data-val="${addDays(todayIso(), 14)}">in 14 Tagen</button>` : ''}</div>`);
+    if (miss) h += UI.msg('warn', esc(miss));
+    h += UI.letter('Titel', VS('Elternbrief1', 'B4'), 'l1t') + UI.letter('Text', VS('Elternbrief1', 'B6'), 'l1b');
+    h += UI.msg('info', 'Im IServ-Elternbriefmodul: Text einfügen und <b>inhaltlich prüfen</b> · unter „Weitere Absender“ das <b>Sekretariat</b> eintragen · Rückmeldung „Zustimmen / Ablehnen“ wählen · Freitextantwort aktivieren.');
+    h += `<div class="flex" style="margin:16px 0 6px"><button class="btn" data-act="printErkl">${ICON.print}Einverständniserklärung drucken</button><span class="muted small">2 Seiten, beidseitig drucken (lange Kante).</span></div>`;
+    h += UI.todo('eb1', 'Elternbrief 1 über IServ versendet') + UI.orig([['B', 23]]) + UI.todo('erkl1', 'Einverständniserklärung ausgeteilt (Kopie an das Sekretariat)') + UI.todo('erkl2', 'Unterschriebene Erklärungen wieder eingesammelt') + UI.orig([['B', 25, 26]]);
+    return h;
+  } },
+{ id: 'tnl', phase: 2, title: 'Teilnehmerliste', sub: 'Schülerinnen und Schüler',
+  intro: 'Wer ist angemeldet? Die Liste wird für Zahlungseingänge, Stornos und die Abrechnung gebraucht.',
+  status: d => d.schueler.length && d.schueler.every(x => x.name && x.geschlecht) ? 'done' : (d.schueler.length ? 'warn' : ''),
+  render: d => {
+    let h = `<div class="flex" style="margin-bottom:12px"><button class="btn primary" data-act="pasteList">${ICON.plus}Liste einfügen</button><button class="btn" data-act="addStudent">Einzeln hinzufügen</button>${d.schueler.length > 1 ? `<button class="btn" data-act="sortStudents">Nach Klasse und Name sortieren</button>` : ''}</div>`;
+    if (d.schueler.length) {
+      const nm = d.schueler.filter(x => !x.geschlecht).length;
+      if (nm) h += UI.msg('warn', `Bei ${nm} Person(en) fehlt noch das Geschlecht (wird für die Abrechnung gezählt).`);
+      h += `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Name</th><th>Vorname</th><th>Klasse</th><th>Geschlecht</th><th title="Bildung und Teilhabe">BuT</th><th></th></tr></thead><tbody>${d.schueler.map((x, i) => `<tr><td class="muted tiny">${i + 1}</td>
+        <td><input type="text" data-b="schueler.${i}.name" value="${esc(x.name)}"></td><td><input type="text" data-b="schueler.${i}.vorname" value="${esc(x.vorname)}"></td><td style="width:90px"><input type="text" data-b="schueler.${i}.klasse" value="${esc(x.klasse)}"></td>
+        <td><div class="seg">${[['männlich', 'm'], ['weiblich', 'w'], ['divers', 'd']].map(([v, l]) => `<button type="button" style="height:32px;padding:0 10px" class="${x.geschlecht === v ? 'on' : ''}" data-act="setG" data-i="${i}" data-v="${v}">${l}</button>`).join('')}</div></td>
+        <td><input type="checkbox" data-b="schueler.${i}.but" data-t="bool"${x.but ? ' checked' : ''} title="Zuschuss über Bildung und Teilhabe"></td><td><button class="x" data-act="delStudent" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table></div>`;
+      const l = d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'), m = l.filter(x => x.geschlecht === 'männlich').length, w = l.length - m;
+      h += UI.msg((d.susM || 0) + (d.susW || 0) !== l.length ? 'warn' : 'ok', `${l.length} angemeldet (${m} m, ${w} w/d). Im Kostenplan stehen ${(d.susM || 0) + (d.susW || 0)}.` + ((d.susM || 0) + (d.susW || 0) !== l.length ? ` <button class="btn sm" data-act="takeCounts">Anzahl in den Kostenplan übernehmen</button> <span class="small">Danach den Kostenplan ggf. erneut genehmigen lassen.</span>` : ''));
+    }
+    h += UI.q('Stichtag für die Altersangabe', 'Meist der erste Reisetag (für „unter 18“).', UI.date('stichtag'));
+    h += UI.todo('anmZu', 'Anmeldungen abgeschlossen, Kostenplan bei Bedarf angepasst (Anzahl, Lehrkräfte)') + UI.orig([['B', 28, 30]]);
+    return h;
+  } },
+{ id: 'gen', phase: 2, title: 'Genehmigung & Dienstreise', sub: 'Antrag „GenehmigungDR“',
+  status: d => d.done.genEin ? 'done' : (d.zeitBeginn ? 'warn' : ''),
+  render: d => {
+    let h = UI.q('Beginn und Ende', 'Uhrzeit und ggf. Unterrichtsstunde, zu der die Fahrt beginnt bzw. endet.', `<div class="row">${UI.f('Beginn ' + fmtDate(d.von), UI.time('zeitBeginn'))}${UI.f('Unterrichtsstunde', UI.text('ustdBeginn', { cls: 'w-s', ph: '1.' }))}<span style="width:20px"></span>${UI.f('Ende ' + fmtDate(d.bis || d.von), UI.time('zeitEnde'))}${UI.f('Unterrichtsstunde', UI.text('ustdEnde', { cls: 'w-s' }))}</div>`);
+    const ap = MODEL.aufsicht(d);
+    h += UI.q('Aufsichts- und Begleitpersonen im Antrag', 'Kennzeichen „externe Begleitperson“ und „keine Zahlungsaussetzung“ werden im Schritt „Begleitung“ gesetzt.', ap.length ? `<div class="tbl-wrap"><table><thead><tr><th>Person</th><th>Rolle</th><th>Zahlungsaussetzung</th></tr></thead><tbody>${ap.map(p => `<tr><td>${esc(MODEL.anredeName(p))}</td><td>${p.bp ? 'Begleitperson (BP)' : 'Aufsichtsperson (AP)'}</td><td>${p.keineAussetzung ? '<span class="badge warn">nein – zahlt selbst</span>' : '<span class="badge ok">beantragt</span>'}</td></tr>`).join('')}</tbody></table></div>` : UI.msg('warn', 'Noch keine Personen im Schritt „Begleitung“.'));
+    const ta = V('GenehmigungDR', 'L39');
+    h += `<div class="grid g3" style="gap:16px;margin:14px 0"><div class="card kpi"><div class="l">Tage</div><div class="v">${fmtLive(V('GenehmigungDR', 'I11'), 'int')}</div></div><div class="card kpi"><div class="l">Kosten je Lehrkraft (Schätzung)</div><div class="v">${eur(ta)}</div><div class="d">Fahrt, Nebenkosten, Tagegeld, Übernachtung</div></div><div class="card kpi"><div class="l">Art im Antrag</div><div class="v" style="font-size:16px">${esc(['A7', 'A8', 'A9', 'G7', 'G8', 'G9'].map(r => V('GenehmigungDR', r) === 'X' ? { A7: 'Studienfahrt Inland/NL', A8: 'Studienfahrt Ausland', A9: 'Exkursion', G7: 'Schullandheim (Ski)', G8: 'Schüleraustausch', G9: 'sonstige Veranstaltung' }[r] : '').filter(Boolean).join(', ') || '–')}</div></div></div>`;
+    h += UI.excel([['GenehmigungDR', 'L17']].filter(() => !['ja', 'nein', ''].includes(VS('GenehmigungDR', 'L17'))));
+    h += `<div class="flex" style="margin:8px 0"><button class="btn" data-act="export">${ICON.down}Excel speichern</button><span class="muted small">Blatt „GenehmigungDR“ in Excel ausdrucken.</span></div>`;
+    h += UI.todo('genEin', 'Antrag ausgedruckt und mit Vertrag eingereicht') + UI.orig([['B', 32]]) + UI.todo('genKuk', 'Zweite Seite (Zahlungsaussetzung) von allen Lehrkräften unterschrieben') + UI.orig([['B', 33]]);
+    return h;
+  } },
+{ id: 'buc', phase: 2, title: 'Buchung', sub: 'Reise verbindlich buchen',
+  status: d => d.done.buch ? 'done' : '',
+  render: d => UI.todo('buch', 'Reise und Programmpunkte gebucht', 'Rechtsverbindliche Unterschrift durch die Schulleitung.') + UI.orig([['B', 35, 36]]) +
+    UI.todo('anzRU', 'Anzahlung an Reiseunternehmen/Bus angewiesen (Zahlungsziele beachten)') + UI.orig([['B', 38, 39]]) },
+{ id: 'ein', phase: 2, title: 'Zahlungseingänge', sub: 'wer hat bezahlt?',
+  intro: 'Eingänge laut Kontoauszug eintragen. Ein Tipp auf den Betrag-Knopf trägt die fällige Rate ein.',
+  status: d => d.schueler.length && d.schueler.filter(x => x.teilnahme === 'ja' || !x.teilnahme).every(x => ((+x.e1 || 0) + (+x.e2 || 0) + (+x.e3 || 0)) >= (+d.beitrag || 0)) ? 'done' : (d.schueler.some(x => has(x.e1)) ? 'warn' : ''),
+  render: d => {
+    if (!d.schueler.length) return UI.msg('info', 'Zuerst die Teilnehmerliste anlegen.') + `<button class="btn" data-go="tnl">Zur Teilnehmerliste</button>`;
+    const r1 = V('Angaben', 'C21'), r2 = d.raten === 'ja' ? V('Angaben', 'G21') : null, tot = V('Angaben', 'B9');
+    const st = d.schueler.map((x, i) => [x, VS('TN-Verw', 'N' + (19 + i))]);
+    const cnt = k => st.filter(([x, s]) => s === k && x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length;
+    let h = `<div class="grid g4" style="gap:16px;margin-bottom:14px"><div class="card kpi"><div class="l">vollständig</div><div class="v good">${cnt('ok')}</div></div><div class="card kpi"><div class="l">zu wenig</div><div class="v warnc">${cnt('zu wenig')}</div></div><div class="card kpi"><div class="l">zu viel</div><div class="v bad">${cnt('zu viel')}</div></div><div class="card kpi"><div class="l">Eingänge gesamt</div><div class="v">${UI.live('TN-Verw', 'K12', 'eur')}</div></div></div>`;
+    h += `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Klasse</th><th class="num">1. Eingang</th>${d.raten === 'ja' ? '<th class="num">2. Eingang</th>' : ''}<th class="num">3. Eingang</th><th>Status</th></tr></thead><tbody>${d.schueler.map((x, i) => {
+      const s = st[i][1], storno = x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung';
+      const quick = (k, v) => !has(x[k]) && isNum(v) ? `<button class="btn sm" data-act="payQuick" data-i="${i}" data-k="${k}" data-v="${v}" title="Betrag eintragen">${eur(v)}</button>` : '';
+      return `<tr${storno ? ' style="opacity:.55"' : ''}><td>${esc(x.name)}, ${esc(x.vorname)}${x.but ? ' <span class="badge">BuT</span>' : ''}${storno ? ` <span class="badge warn">${esc(x.teilnahme)}</span>` : ''}</td><td>${esc(x.klasse)}</td>
+      <td class="num"><div class="flex" style="justify-content:flex-end;flex-wrap:nowrap">${quick('e1', r1)}${d.alternativ === 'ja' && d.raten === 'ja' ? quick('e1', tot) : ''}<input type="text" inputmode="decimal" class="num" data-t="num" data-b="schueler.${i}.e1" value="${esc(numDe(x.e1))}"></div></td>
+      ${d.raten === 'ja' ? `<td class="num"><div class="flex" style="justify-content:flex-end;flex-wrap:nowrap">${has(x.e1) && x.e1 < tot ? quick('e2', r2) : ''}<input type="text" inputmode="decimal" class="num" data-t="num" data-b="schueler.${i}.e2" value="${esc(numDe(x.e2))}"></div></td>` : ''}
+      <td class="num"><input type="text" inputmode="decimal" class="num" data-t="num" data-b="schueler.${i}.e3" value="${esc(numDe(x.e3))}"></td>
+      <td>${s ? `<span class="badge ${s === 'ok' ? 'ok' : s === 'zu viel' ? 'bad' : 'warn'}">${esc(s)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+    if (d.raten === 'ja' && d.alternativ === 'ja') h += `<p class="muted small" style="margin-top:8px">Bei Alternativzahlung kann im 1. Eingang auch gleich der Gesamtbetrag von ${eur(tot)} stehen.</p>`;
+    h += UI.excel([['TN-Verw', 'W7']]);
+    h += UI.todo('zahl1', 'Zahlungseingänge der 1. Rate kontrolliert') + UI.orig([['B', 38]]) + UI.todo('zahl2', 'Zahlungseingänge vollständig kontrolliert, Restzahlung an Reiseunternehmen angewiesen') + UI.orig([['B', 44, 46]]);
+    return h;
+  } },
+{ id: 'eb2', phase: 2, title: 'Elternbrief 2', sub: 'ca. 2 Wochen vorher',
+  status: d => d.done.eb2 ? 'done' : '',
+  render: d => UI.msg('info', 'Etwa zwei Wochen vor der 2. Rate bzw. vor der Fahrt verschicken. Die Reiseleistungen im Text unbedingt prüfen und ergänzen.') +
+    UI.letter('Titel', VS('Elternbrief2', 'B3'), 'l2t') + UI.letter('Text', VS('Elternbrief2', 'B5').replace(/:Kostenplan!E6\n/, ':\n'), 'l2b') +
+    UI.msg('info', 'Im IServ-Elternbriefmodul: Rückmeldung „Als gelesen markieren“ · unter „Weitere Absender“ das <b>Sekretariat</b> eintragen.') +
+    UI.todo('eb2', 'Elternbrief 2 über IServ versendet') + UI.orig([['B', 41, 42]]) },
+{ id: 'sto', phase: 2, title: 'Abmeldungen', sub: 'Storno & Erstattung',
+  intro: '<b>Erstattung</b>: Die Abmeldung kommt so früh, dass keine Kosten entstehen – der volle Betrag geht zurück. <b>Storno</b>: Es fallen Kosten an, die nicht auf die Gruppe umgelegt werden dürfen (z. B. Bus, gebuchte Eintritte). Vorher unbedingt mit der Fahrtenkoordination sprechen.',
+  status: d => d.schueler.filter(x => x.teilnahme === 'Storno').every(x => has(x.stornoKosten) || has(x.stornoRRV)) ? 'done' : 'warn',
+  render: d => {
+    if (!d.schueler.length) return UI.msg('info', 'Zuerst die Teilnehmerliste anlegen.');
+    let h = `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Teilnahme</th><th class="num">eingezahlt</th><th class="num">abzgl. RRV</th><th class="num">weitere nicht erstattungsfähige Kosten</th><th class="num">auszuzahlen</th></tr></thead><tbody>`;
+    const st = d.schueler.filter(x => x.teilnahme === 'Storno'), er = d.schueler.filter(x => x.teilnahme === 'Erstattung');
+    d.schueler.forEach((x, i) => { const sum = (+x.e1 || 0) + (+x.e2 || 0) + (+x.e3 || 0); const si = st.indexOf(x), ei = er.indexOf(x);
+      h += `<tr><td>${esc(x.name)}, ${esc(x.vorname)}</td><td>${UI.sel(`schueler.${i}.teilnahme`, [['ja', 'fährt mit'], ['Storno', 'Storno (mit Abzug)'], ['Erstattung', 'Erstattung (ohne Abzug)']], { empty: '–' })}</td><td class="num">${eur(sum)}</td>
+      <td class="num">${x.teilnahme === 'Storno' ? UI.num(`schueler.${i}.stornoRRV`) : ''}</td><td class="num">${x.teilnahme === 'Storno' ? UI.num(`schueler.${i}.stornoKosten`) : ''}</td>
+      <td class="num">${si >= 0 ? UI.live('Storno', 'G' + (29 + si), 'eur') : ei >= 0 ? UI.live('Storno', 'F' + (11 + ei), 'eur') : ''}</td></tr>`; });
+    h += `</tbody></table></div>`;
+    if (st.length) h += UI.msg('info', `Nicht erstattungsfähige Kosten aus Stornos insgesamt: <b>${UI.live('Storno', 'F45', 'eur')}</b> – sie fließen in der Abrechnung als Einnahme ein.`);
+    h += UI.excel([['TN-Verw', 'O16'], ['Storno', 'K26']]);
+    return h;
+  } },
+// ===== Phase 3: Während der Fahrt =====
+{ id: 'dur', phase: 3, title: 'Unterwegs', sub: 'Belege sammeln',
+  status: d => d.done.belege ? 'done' : '',
+  render: d => UI.todo('belege', 'Alle Belege und Quittungen gesammelt') + UI.orig([['C', 5]]) +
+    UI.q('Notizen zur Fahrt', 'Nur für dich, z. B. zusätzliche Ausgaben, die später in die Abrechnung müssen.', `<textarea data-b="notizen" rows="6">${esc(d.notizen)}</textarea>`) },
+// ===== Phase 4: Abrechnung =====
+{ id: 'ab0', phase: 4, title: 'Vor der Abrechnung', sub: 'Rücksprache & Kontostand',
+  status: d => d.done.abRueck && has(d.kontostand) ? 'done' : '',
+  render: d => UI.msg('warn', 'Bevor irgendwelche Zusagen zu Storno oder Rückzahlungen gemacht werden, unbedingt Rücksprache mit der Fahrtenkoordination halten.') +
+    UI.todo('abRueck', 'Rücksprache gehalten') + UI.orig([['E', 5, 7]]) +
+    UI.q('Kontostand des Fahrtenkontos', 'Vor Stornozahlungen und ohne Erstattung der Landesschulbehörde (beim Sekretariat erfragen).', `<div class="row">${UI.f('Kontostand (€)', UI.num('kontostand'))}</div>`) + UI.orig([['E', 9]]) },
+{ id: 'ab1', phase: 4, title: 'Tatsächliche Kosten', sub: 'Abrechnung',
+  intro: 'Nur für die Personen, die wirklich mitgefahren sind. Die geplanten Werte lassen sich übernehmen und dann an die Rechnungen anpassen.',
+  status: d => d.done.abEin ? 'done' : (d.abrAusgaben ? 'warn' : ''),
+  render: d => {
+    let h = `<div class="flex" style="margin-bottom:10px"><button class="btn" data-act="copyPlan">Werte aus dem Kostenplan übernehmen</button><span class="muted small">${d.abrAusgaben ? 'Achtung: überschreibt die Abrechnungswerte.' : 'Noch nichts eingetragen – es gelten die Planwerte.'}</span></div>`;
+    h += UI.q('Wer ist mitgefahren?', `Schüler/innen aus der Teilnehmerliste ohne Storno/Erstattung; Lehrkräfte aus der Begleitung. Leer lassen = automatisch.`, `<div class="row">${UI.f('SuS männlich', `<input type="text" inputmode="decimal" class="num" data-t="num" data-b="abrSusM" value="${esc(numDe(d.abrSusM))}" placeholder="${esc(VS('Abrechnung', 'E9'))}">`)}${UI.f('SuS weiblich', `<input type="text" inputmode="decimal" class="num" data-t="num" data-b="abrSusW" value="${esc(numDe(d.abrSusW))}" placeholder="${esc(VS('Abrechnung', 'F9'))}">`)}${UI.f('Lehrkräfte m', `<input type="text" inputmode="decimal" class="num" data-t="num" data-b="abrLkM" value="${esc(numDe(d.abrLkM))}" placeholder="${esc(VS('Abrechnung', 'E10'))}">`)}${UI.f('Lehrkräfte w', `<input type="text" inputmode="decimal" class="num" data-t="num" data-b="abrLkW" value="${esc(numDe(d.abrLkW))}" placeholder="${esc(VS('Abrechnung', 'F10'))}">`)}</div>`);
+    if (!d.abrAusgaben || !d.abrEinnahmen) { if (!d.abrAusgaben) d.abrAusgaben = JSON.parse(JSON.stringify(d.ausgaben)); if (!d.abrEinnahmen) d.abrEinnahmen = JSON.parse(JSON.stringify(d.einnahmen)); dirty(); }
+    h += `<h3>Ausgaben laut Rechnungen</h3>` + kostenTabelle('aus', 'abrAusgaben');
+    if (d.abrAusgaben.some(x => ['P', 'Fk/Ü', 'Fk/Nk', 'Ü/Nk'].includes(x.art))) h += UI.q('Enthalten die Pauschalen Eintritte?', '', UI.yn('abrEintritte'));
+    h += `<h3>Einnahmen (Zuschüsse)</h3>` + kostenTabelle('ein', 'abrEinnahmen');
+    h += `<div data-livefn="abrRes">${LIVE.abrRes()}</div>`;
+    h += `<div class="flex" style="margin:12px 0"><button class="btn" data-act="export">${ICON.down}Excel speichern</button></div>` + UI.todo('abEin', 'Blätter „Abrechnung“ und „Storno“ mit allen Belegen im Fahrtenordner abgelegt, Mail zur Bearbeitung geschickt') + UI.orig([['E', 11, 12]]) + UI.todo('abGen', 'Abrechnung und ggf. Erstattungen genehmigt') + UI.orig([['E', 14]]);
+    return h;
+  } },
+{ id: 'eb3', phase: 4, title: 'Elternbrief 3', sub: 'Rückzahlung oder Nachzahlung',
+  status: d => d.done.eb3 ? 'done' : '',
+  render: d => {
+    const r = V('Abrechnung', 'H43');
+    let h = UI.msg(isNum(r) && r < 0 ? 'warn' : 'info', isNum(r) ? (r < 0 ? `Pro Person fehlen <b>${eur(-r)}</b> – der Brief fordert die Nachzahlung an.` : r >= 3 ? `Pro Person bleiben <b>${eur(r)}</b>. Möglich neben der Rückzahlung: <b>${esc(VS('Abrechnung', 'A47'))}</b>.` : `Pro Person bleiben nur <b>${eur(r)}</b> (unter 3 €) – der Betrag geht in den Sozialfonds, wenn die Eltern nicht widersprechen.`) : 'Zuerst die tatsächlichen Kosten eintragen.');
+    h += UI.q(isNum(r) && r < 0 ? 'Zahlungsziel für die Nachzahlung' : 'Rückmeldefrist', 'In der Regel 14 Tage nach Versand. Ohne Rückmeldung wird der Betrag gespendet.', `<div class="row">${UI.date('frist3')}${!d.frist3 ? `<button class="btn sm" data-set="frist3" data-val="${addDays(todayIso(), 14)}">in 14 Tagen</button>` : ''}</div>`);
+    h += UI.letter('Titel', VS('Elternbrief3', 'B12'), 'l3t') + UI.letter('Text', VS('Elternbrief3', 'B14'), 'l3b');
+    h += UI.todo('eb3', 'Elternbrief 3 über IServ versendet') + UI.orig([['E', 16, 18]]);
+    return h;
+  } },
+{ id: 'rue', phase: 4, title: 'Rückmeldungen', sub: 'Rückzahlung oder Spende',
+  intro: 'Für jede Schülerin und jeden Schüler festhalten, was mit dem Restbetrag passiert. Wer bis zur Frist nicht antwortet, spendet; bei BuT geht der Betrag an die Stelle zurück, die gezahlt hat.',
+  status: d => { const l = MODEL.reisende(d); return l.length && l.every(x => x.rueck) ? 'done' : (l.some(x => x.rueck) ? 'warn' : ''); },
+  render: d => {
+    const r = V('Abrechnung', 'H43');
+    if (!isNum(r) || r <= 0) return UI.msg('info', isNum(r) && r < 0 ? 'Es gibt ein Defizit – keine Rückzahlungen. Die Nachzahlungen bitte wie Zahlungseingänge im Schritt „Zahlungseingänge“ (3. Eingang) eintragen.' : 'Es gibt keinen Restbetrag.');
+    const opt = VS('Abrechnung', 'A47');
+    let h = `<div class="flex" style="margin-bottom:10px"><button class="btn sm" data-act="setRueckAll" data-mode="but">BuT-Kinder: Rückzahlung</button><button class="btn sm" data-act="setRueckAll" data-mode="rest">Alle ohne Antwort: Spende</button><span class="muted small">Möglich: Rückzahlung oder ${esc(opt)} (${eur(r)} pro Person)</span></div>`;
+    h += `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Entscheidung</th><th class="num">Teil-Spende</th><th class="num">Betrag</th></tr></thead><tbody>${d.schueler.map((x, i) => { if (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') return '';
+      const allow = [['voll', 'Rückzahlung']].concat(opt.includes('Voll') || opt.includes('Sozialfonds') ? [['spende', 'Spende']] : []).concat(opt.includes('Teil') ? [['teil', 'Teil-Spende']] : []);
+      return `<tr><td>${esc(x.name)}, ${esc(x.vorname)}${x.but ? ' <span class="badge">BuT</span>' : ''}</td><td>${UI.seg(`schueler.${i}.rueck`, allow)}</td><td class="num">${x.rueck === 'teil' ? UI.num(`schueler.${i}.teilSpende`) : ''}</td><td class="num">${UI.live('TN-Verw', 'P' + (19 + i), 'eur')}</td></tr>`; }).join('')}</tbody></table></div>`;
+    h += `<h3>Schlussabwicklung</h3><div class="tbl-wrap"><table><tbody>
+      <tr><td>Volle Rückzahlungen</td><td class="num">${fmtLive(V('Schlussabwicklung', 'D17'), 'int')} SuS</td><td class="num">${UI.live('Schlussabwicklung', 'F17', 'eur')}</td></tr>
+      <tr><td>Teil-Rückzahlungen</td><td class="num">${fmtLive(V('Schlussabwicklung', 'D18'), 'int')} SuS</td><td class="num">${UI.live('Schlussabwicklung', 'F18', 'eur')}</td></tr>
+      <tr><td>Teil-Spenden</td><td></td><td class="num">${UI.live('Schlussabwicklung', 'F19', 'eur')}</td></tr>
+      <tr><td>Voll-Spenden</td><td class="num">${fmtLive(V('Schlussabwicklung', 'D20'), 'int')} SuS</td><td class="num">${UI.live('Schlussabwicklung', 'F20', 'eur')}</td></tr>
+      <tr><td>nicht auszahlbarer Überschuss</td><td></td><td class="num">${UI.live('Schlussabwicklung', 'F21', 'eur')}</td></tr>
+      <tr><td>nicht auszahlbare Erstattungen (Zahlungsaussetzung Lehrkräfte)</td><td></td><td class="num">${UI.live('Schlussabwicklung', 'F22', 'eur')}</td></tr>
+      <tr class="sum"><td>Kontenrest</td><td></td><td class="num">${UI.live('Schlussabwicklung', 'F23', 'eur')}</td></tr></tbody></table></div>`;
+    h += UI.q('Mittel auf dem Fahrtenkonto nach Storno', 'Leer = Kontostand aus „Vor der Abrechnung“.', `<input type="text" inputmode="decimal" class="num" data-t="num" data-b="mittel" value="${esc(numDe(d.mittel))}" placeholder="${esc(numDe(d.kontostand))}">`);
+    h += UI.excel([['Schlussabwicklung', 'D16'], ['Schlussabwicklung', 'D23'], ['TN-Verw', 'W12']]);
+    h += UI.todo('rueckOk', 'Rückmeldungen der Eltern vollständig erfasst') + UI.orig([['E', 20]]);
+    return h;
+  } },
+{ id: 'rkr', phase: 4, title: 'Reisekosten', sub: 'RKR & Sammelabrechnung',
+  intro: 'Für jede Lehrkraft ist eine eigene Reisekostenrechnung abzugeben. Die persönlichen Angaben bleiben nur auf diesem Gerät.',
+  status: d => d.done.rkr ? 'done' : '',
+  render: d => {
+    const ap = MODEL.aufsicht(d); if (!ap.length) return UI.msg('info', 'Zuerst im Schritt „Begleitung“ die Lehrkräfte eintragen.');
+    if (!d.rkrPerson || !pers(d.rkrPerson)) d.rkrPerson = ap[0].id;
+    const i = d.personen.indexOf(pers(d.rkrPerson)), p = d.personen[i], b = `personen.${i}.rkr`;
+    let h = UI.q('Für wen?', '', UI.chips('rkrPerson', ap.map(x => [x.id, MODEL.anredeName(x)])));
+    h += UI.q('Persönliche Angaben', '', `<div class="row">${UI.f('Amtsbezeichnung', `<input type="text" class="w-s" data-b="${b}.amt" value="${esc(p.rkr.amt || '')}" placeholder="StR">`)}${UI.f('E-Mail', `<input type="email" class="w-m" data-b="${b}.email" value="${esc(p.rkr.email || '')}">`)}${UI.f('Telefon', `<input type="tel" class="w-m" data-b="${b}.tel" value="${esc(p.rkr.tel || '')}">`)}</div>
+      <div class="row" style="margin-top:8px">${UI.f('Anschrift', `<input type="text" class="w-l" data-b="${b}.anschrift" value="${esc(p.rkr.anschrift || '')}">`)}</div>
+      <div class="row" style="margin-top:8px">${UI.f('IBAN', `<input type="text" class="w-l" data-b="${b}.iban" value="${esc(p.rkr.iban || '')}" autocomplete="off">`)}${UI.f('BIC', `<input type="text" class="w-m" data-b="${b}.bic" value="${esc(p.rkr.bic || '')}" autocomplete="off">`)}${UI.f('Kreditinstitut', `<input type="text" class="w-m" data-b="${b}.bank" value="${esc(p.rkr.bank || '')}">`)}</div>
+      <div style="margin-top:8px">${UI.bool(`personen.${i}.trennungsgeld`, 'Zum Zeitpunkt der Dienstreise erhielt ich Trennungsgeld')}</div>`);
+    h += UI.q('Angaben zur Dienstreise (für alle gleich)', '', `<div class="row">${UI.f('Genehmigung der Dienstreise vom', UI.date('genehmigtAm'))}${UI.f('Ort, Datum (Unterschrift)', UI.text('rkrOrtDatum', { cls: 'w-m', ph: (VS('SammelAbr', 'D5').trim().replace(/,$/, '') || 'Ort') + ', ' + fmtDate(todayIso()) }))}</div>` +
+      (d.land && d.land !== 'Inland' ? `<div class="row" style="margin-top:8px">${UI.f('Grenzübergang Hinfahrt (Ort)', UI.text('grenzeHinOrt', { cls: 'w-m' }))}${UI.f('Grenzübertritt (Datum, Uhrzeit)', UI.text('grenzeHinZeit', { cls: 'w-m' }))}</div><div class="row" style="margin-top:8px">${UI.f('Grenzübergang Rückfahrt (Ort)', UI.text('grenzeRueckOrt', { cls: 'w-m' }))}${UI.f('Grenzübertritt (Datum, Uhrzeit)', UI.text('grenzeRueckZeit', { cls: 'w-m' }))}</div>` : '') +
+      `<div style="margin-top:8px">${UI.bool('verzicht', 'Verzichtserklärung auf Reisekostenvergütung liegt vor')}</div>`);
+    h += UI.msg('info', `Grund der RKR: <b>${esc(VS('RKR', 'AT6'))}</b> · Reiseweg: ${esc(VS('RKR', 'AT8'))}<br>Fahrtkosten, Nebenkosten, Tagegeld und Übernachtungsgeld berechnet die Datei. Voraussichtliche Erstattung: <b>${eur(V('RKR', 'AG53'))}</b>`);
+    h += UI.excel([['RKR', 'AK26'], ['RKR', 'AK28'], ['RKR', 'AK30'], ['RKR', 'AK35'], ['RKR', 'AK38'], ['RKR', 'AK42']].filter(([s, r]) => !/^Alle Pflichtfelder/.test(VS(s, r))));
+    h += `<div class="flex" style="margin:12px 0">${ap.map(x => `<button class="btn" data-act="exportRKR" data-id="${x.id}">${ICON.down}RKR ${esc(x.nachname)}</button>`).join('')}</div><p class="muted small just">Jede RKR wird als eigene Kopie der Datei gespeichert (Blatt „RKR“ für diese Person ausgefüllt). Die Sammelabrechnung übernimmt Namen und Beträge automatisch, wenn alle Lehrkräfte gleiche Daten haben.</p>`;
+    h += UI.todo('rkr', 'Reisekostenrechnungen und Sammelabrechnung ausgefüllt und abgegeben') + UI.orig([['E', 22, 23]]) + UI.msg('warn', esc(checklistText([['E', 24, 27]])));
+    return h;
+  } },
+{ id: 'abs', phase: 4, title: 'Abschluss', sub: 'Erstattung RLSB, Datei senden',
+  status: d => d.done.fertig ? 'done' : '',
+  render: d => {
+    const ap = MODEL.aufsicht(d);
+    let h = UI.q('Erstattung der Landesschulbehörde (RLSB) je Lehrkraft', 'Wenn die Erstattung eingegangen ist, wird sie mit dem noch zu zahlenden Teilnahmebeitrag verrechnet (Zahlungsaussetzung).', `<div class="tbl-wrap"><table><thead><tr><th>Person</th><th class="num">Erstattung RLSB</th></tr></thead><tbody>${ap.map(p => `<tr><td>${esc(MODEL.anredeName(p))}</td><td class="num">${UI.num(`personen.${d.personen.indexOf(p)}.rlsb`)}</td></tr>`).join('')}</tbody></table></div>`);
+    h += UI.q('Zahlungsziel bei Nachforderung', '', UI.date('zahlungszielLk')) + UI.excel([['Schlussabwicklung', 'O24']].filter(() => ap.some(p => has(p.rlsb))));
+    ap.filter(p => has(p.rlsb)).forEach((p, k) => { h += UI.letter('Mailtext ' + esc(MODEL.anredeName(p)), VS('Schlussabwicklung', 'K' + (27 + k)), 'mt' + k); });
+    h += `<div class="flex" style="margin:16px 0"><button class="btn primary" data-act="export">${ICON.down}Excel speichern</button><button class="btn" data-act="backup">Sicherung (.fahrt) speichern</button></div>`;
+    h += UI.todo('schluss', 'Schlussabwicklung vollständig und mit allen Unterlagen abgegeben') + UI.orig([['E', 30, 31]]) + UI.todo('fertig', 'Datei an die Fahrtenkoordination gesendet') + UI.orig([['E', 33]]);
+    return h;
+  } },
+];
+
+// ---------- Live-Bereiche ----------
+LIVE.restMsg = () => { const d = P(), r = V('Kostenplan', 'H43'); if (!has(d.beitrag) || !isNum(r)) return ''; const t = V('Kostenplan', 'G43');
+  return r < 0 ? UI.msg('bad', `Fehlbetrag: Der Beitrag deckt die Kosten nicht – es fehlen ${eur(-r)} pro Person (${eur(t)} insgesamt).`) : r < 5 ? UI.msg('warn', `Restbetrag nur ${eur(r)} pro Person – empfohlen sind ca. 5 bis 15 € Puffer.`) : r > 15 ? UI.msg('warn', `Restbetrag ${eur(r)} pro Person – das ist mehr als der empfohlene Puffer von 5 bis 15 €.`) : UI.msg('ok', `Restbetrag ${eur(r)} pro Person (${eur(t)} insgesamt) – passt.`); };
+LIVE.rates = () => { const d = P(); if (!has(d.beitrag)) return UI.msg('warn', 'Zuerst den Teilnahmebeitrag festlegen.');
+  if (d.raten !== 'ja') return d.raten ? UI.msg('info', `Gesamtbetrag: <b>${eur(V('Angaben', 'B9'))}</b>`) : '';
+  const a = V('Angaben', 'C21'), b = V('Angaben', 'G21'); return UI.msg('info', `${esc(VS('Angaben', 'A21'))}: 1. Rate <b>${eur(a)}</b> · 2. Rate <b>${eur(b)}</b> · zusammen ${eur(V('Angaben', 'B9'))}`) + UI.excel([['Angaben', 'B15']]); };
+LIVE.abrRes = () => { const r = V('Abrechnung', 'H43'); if (!isNum(r)) return '';
+  return `<div class="grid g3" style="gap:16px;margin-top:16px"><div class="card kpi"><div class="l">Kosten pro Person</div><div class="v">${eur(V('Abrechnung', 'H42'))}</div><div class="d">Beitrag ${eur(V('Abrechnung', 'E13'))}</div></div>
+    <div class="card kpi"><div class="l">${r < 0 ? 'Fehlbetrag' : 'Restbetrag'} pro Person</div><div class="v ${r < 0 ? 'bad' : 'good'}">${eur(Math.abs(r))}</div><div class="d">${esc(VS('Abrechnung', 'A43'))}</div></div>
+    <div class="card kpi"><div class="l">Kontenrest</div><div class="v">${eur(V('Abrechnung', 'H47'))}</div><div class="d">für Rückzahlungen benötigt: ${eur(V('Abrechnung', 'H45'))}</div></div></div>`; };
+
+// ---------- Übersicht ----------
+function renderCockpit() {
+  const d = P(), next = STEPS.find(s => status(s) !== 'done');
+  const k = V('Kostenplan', 'H42'), r = V('Kostenplan', 'H43'), n = V('Kostenplan', 'H9');
+  const zahl = d.schueler.length ? d.schueler.filter((x, i) => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung' && VS('TN-Verw', 'N' + (19 + i)) === 'ok').length : null;
+  let h = `<div class="grid g2" style="margin-bottom:24px">`;
+  h += next ? `<div class="card next"><div class="muted small">Als Nächstes</div><h2 style="margin:4px 0">${esc(next.title)}</h2><p class="muted">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][next.phase]} · ${esc(next.sub || '')}</p><button class="btn primary" data-go="${next.id}">Weitermachen${ICON.right}</button></div>`
+    : `<div class="card next"><h2>Alles erledigt</h2><p class="muted">Alle Schritte sind abgehakt.</p></div>`;
+  h += `<div class="card"><div class="muted small">Fahrt</div><h2 style="margin:4px 0">${esc(tripName(CUR.trip))}</h2><p class="muted small">${d.von ? fmtDate(d.von) + (d.bis && d.bis !== d.von ? ' – ' + fmtDate(d.bis) : '') : 'Datum offen'}${d.klassen ? ' · ' + esc(d.klassen) : ''}${MODEL.verantwortlich(d) ? ' · ' + esc(fullName(MODEL.verantwortlich(d))) : ''}</p>
+    <div class="flex"><button class="btn sm" data-act="export">${ICON.down}Excel speichern</button><button class="btn sm" data-act="backup">Sicherung (.fahrt)</button><button class="btn sm" data-act="reimport">${ICON.up}Excel-Datei neu einlesen</button></div>
+    <p class="muted tiny" style="margin:8px 0 0">Datei: ${esc(CUR.trip.fileName || '–')}${d.done.lastExport ? ' · zuletzt gespeichert ' + fmtDate(d.done.lastExport) : ' · noch nicht gespeichert'}</p></div></div>`;
+  h += `<div class="grid g4" style="margin-bottom:24px;gap:16px">
+    <div class="card kpi"><div class="l">Teilnehmende (geplant)</div><div class="v">${fmtLive(n, 'int')}</div><div class="d">${d.schueler.length ? d.schueler.length + ' in der Liste' : 'Liste noch leer'}</div></div>
+    <div class="card kpi"><div class="l">Reisekosten pro Person</div><div class="v">${eur(k)}</div><div class="d">Beitrag ${eur(d.beitrag)}</div></div>
+    <div class="card kpi"><div class="l">${isNum(r) && r < 0 ? 'Fehlbetrag' : 'Puffer'} pro Person</div><div class="v ${isNum(r) && r < 0 ? 'bad' : ''}">${has(d.beitrag) ? eur(r) : '–'}</div><div class="d">empfohlen 5–15 €</div></div>
+    <div class="card kpi"><div class="l">Zahlungen vollständig</div><div class="v">${zahl == null ? '–' : zahl + ' / ' + d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length}</div><div class="d">${d.raten === 'ja' ? 'in zwei Raten' : 'Gesamtbetrag'}</div></div></div>`;
+  h += `<div class="grid g4" style="gap:16px">${[1, 2, 3, 4].map(ph => { const list = STEPS.filter(s => s.phase === ph);
+    return `<div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">${['', 'Planung', 'Anmeldung & Zahlungen', 'Während der Fahrt', 'Abrechnung'][ph]}</h2><span class="muted small">${list.filter(s => status(s) === 'done').length}/${list.length}</span></div>
+      <div style="margin-top:8px">${list.map(s => { const st = status(s); return `<button class="btn ghost" style="width:100%;justify-content:flex-start;height:34px;padding:0 4px;color:var(--ink)" data-go="${s.id}"><span class="sdot ${st}" style="width:18px;height:18px;font-size:10px">${st === 'done' ? '✓' : ''}</span>${esc(s.title)}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+  const warn = [];
+  [['Kostenplan', 'H7', v => v === 'FALSCH' ? 'Das Datum im Kostenplan ist ungültig (Ende vor Beginn).' : ''], ['Angaben', 'G7'], ['Angaben', 'G17'], ['Angaben', 'G20'], ['Angaben', 'E13'], ['TN-Verw', 'W7'], ['TN-Verw', 'O16']].forEach(([s, r, f]) => { const v = VS(s, r); const t = f ? f(v) : v; if (t && !(r === 'G17' && !d.ziel1) && !(r === 'G20' && !d.raten)) warn.push(t); });
+  if (warn.length) h += `<div class="card" style="margin-top:24px"><h2>Hinweise aus der Excel-Datei</h2>${warn.map(w => UI.msg('warn', esc(w))).join('')}</div>`;
+  return h;
+}
+
+// ---------- Einverständniserklärung drucken ----------
+function printErklaerung() {
+  const E = r => VS('ErklärungELT', r);
+  const line = (cap) => `<div class="pl"></div>${cap ? `<div class="plc">${esc(cap)}</div>` : ''}`;
+  const h = `<div class="pg"><div class="ph"><b>${esc(E('A1'))}</b><br>${esc(E('A2'))}<br>${esc(E('A3'))}<br>${esc(E('A4'))}<br>${esc(E('A5'))}</div>
+    <div class="pt">${esc(E('A7'))}</div><div class="pt2">${esc(E('A8'))}</div><div class="pt2">${esc(E('A9'))}</div>
+    <div>${esc(E('A11'))}</div>${line(E('C12'))}<div style="margin-top:8px">${esc(E('A14'))}</div>${line('')}
+    <div style="margin-top:8px">${esc(E('A16'))}</div>${line(E('F17'))}<div>${esc(E('A19'))}</div>${line('')}
+    <p class="pj">${esc(E('A21'))}</p>
+    <div class="ps">${esc(E('A23'))}</div><div class="p2"><div>${esc(E('A25'))}${line(E('C26'))}</div><div>${esc(E('F25'))}${line(E('H26'))}</div></div>
+    <div class="ps">${esc(E('A28'))}</div><p class="pj">${esc(E('A30'))}</p>
+    <div class="ps">${esc(E('A34'))}</div><div>${esc(E('A36'))}<br>${esc(E('A37'))}<br>${esc(E('A38'))}</div><p class="pj" style="margin-top:6px"><b>${esc(E('A40'))}</b>${E('A41') ? '<br><b>' + esc(E('A41')) + '</b>' : ''}</p>${E('A43') ? `<p class="pj">${esc(E('A43'))}</p>` : ''}
+    <div class="pfoot">${esc(E('A44'))}</div></div>
+    <div class="pg"><div class="ps">${esc(E('A45'))}</div>
+    <div class="pbox"><i></i><span>${esc(E('B47'))}</span></div><div class="pbox"><i></i><span>${esc(E('B48'))}</span></div>${line('')}${line('')}<div class="pbox"><i></i><span>${esc(E('B49'))}</span></div>${line('')}${line('')}<p><b>${esc(E('B54'))}</b></p>
+    <div>${esc(E('A56'))}</div>${line('')}
+    <div class="ps">${esc(E('A58'))}</div>${['60', '61', '62'].map(r => `<div class="pbox" style="justify-content:space-between"><span>${esc(E('A' + r))}</span><span><i></i> ja &nbsp; <i></i> nein</span></div>`).join('')}
+    <div class="ps">${esc(E('A64'))}</div><p class="pj">${esc(E('A66'))}\n${esc(E('A67'))}</p>
+    <div class="p2" style="margin-top:18px"><div>${line(E('A68'))}</div><div></div></div>
+    <div class="p2" style="margin-top:18px"><div>${line(E('A71'))}</div><div>${line(E('G71'))}</div></div>
+    <div class="pfoot">${esc(E('A72'))}</div></div>`;
+  $('#print').innerHTML = h; setTimeout(() => window.print(), 50);
+}
+
+// ---------- Start ----------
+bindMain();
+renderHome();
+if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+</script>
+</body>
+</html>
