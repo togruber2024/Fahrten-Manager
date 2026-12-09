@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Schülerlisten wie im Classroom-Manager', 'Die Klassen- und Kurslisten der Schule als PDF einlesen – mehrere Klassen auf einmal ankreuzen, Geschlecht aus der Liste (bei Kurslisten als Vorschlag aus dem Vornamen). Auch Excel-Listen und eingefügter Text gehen.', 'Anmeldung · Teilnehmerliste', '0.11'],
       ['Backup als HTML-Datei', 'Das Backup ist jetzt eine HTML-Datei wie im Classroom-Manager: Doppelklick zeigt im Browser alle Fahrten mit Beiträgen, Eingängen und Teilnehmerlisten; die Vorschau im Finder zeigt eine kurze Übersicht. Zum Wiederherstellen „Backup → Öffnen …“.', 'Backup oben rechts', '0.10'],
       ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
       ['iPhone-Ansicht', 'Auf dem iPhone stehen die Phasen als Leiste unten – wie im Classroom-Manager.', 'iPhone', '0.09'],
@@ -34,7 +35,7 @@ const HELP = (() => {
       ['Zahlungsweise', 'Versicherung, Raten und Zahlungsziele. Die Datei schlägt die 1. Rate vor (mit Versicherung 40 %, sonst 60 %, auf 10 € aufgerundet). Zahlungsziele dürfen nicht auf ein Wochenende fallen.'],
       ['Elternbrief 1', 'Titel und Text mit „Kopieren“ übernehmen und in das IServ-Elternbriefmodul einfügen. Text prüfen, unter „Weitere Absender“ das Sekretariat eintragen, Rückmeldung „Zustimmen / Ablehnen“ wählen.'],
       ['Einverständniserklärung', '„Einverständniserklärung drucken“ erzeugt die zwei Seiten zum Austeilen – beidseitig drucken (lange Kante).'],
-      ['Teilnehmerliste', '„Liste einfügen“: Namen aus Excel oder einer PDF-Liste einfügen (eine Zeile pro Person, z. B. „Nachname, Vorname“). Klasse und Geschlecht werden erkannt, wenn sie in der Zeile stehen; das Geschlecht lässt sich auch per m/w/d antippen.'],
+      ['Teilnehmerliste', '„Schülerliste importieren“ liest die Klassenlisten der Schule als PDF (wie im Classroom-Manager): alle betroffenen Klassen ankreuzen – Name, Vorname, Klasse und Geschlecht werden übernommen, die Anzahl wird mit der Fußzeile des PDF verglichen. Kurslisten der Oberstufe gehen auch; das Geschlecht wird dann aus dem Vornamen vorgeschlagen. Alternativ eine Excel-Datei oder eingefügter Text. Doppelte Namen werden übersprungen.'],
       ['Genehmigung & Dienstreise', 'Uhrzeiten und Unterrichtsstunden für den Antrag „GenehmigungDR“. Den Antrag aus der gespeicherten Excel-Datei drucken.'],
       ['Zahlungseingänge', 'Eingänge laut Kontoauszug eintragen. Der Betrag-Knopf neben dem Feld trägt die fällige Rate mit einem Tipp ein. Der Status zeigt „ok“, „zu wenig“ oder „zu viel“.'],
       ['Abmeldungen', '„Erstattung“: kommt so früh, dass keine Kosten entstehen. „Storno“: Es fallen Kosten an (abzüglich Versicherung und weiterer Kosten). Vorher mit der Fahrtenkoordination sprechen.']] },

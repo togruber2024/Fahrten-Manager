@@ -56,9 +56,9 @@ function parseList(txt, order) {
     if (!parts) { const m = /^([^,]+),\s*(.+)$/.exec(line); if (m) parts = [m[1], ...m[2].split(/\s+/)]; else parts = line.split(/\s+/); if (!m && order === 'vn') { /* Vorname Nachname */ } }
     parts = parts.map(s => s.trim()).filter(Boolean);
     const rest = [];
-    for (const t of parts) { if (/^(m|w|d|männlich|weiblich|divers)$/i.test(t)) g = { m: 'männlich', w: 'weiblich', d: 'divers' }[t[0].toLowerCase()]; else if (/^(\d{1,2}[a-zA-Z]{0,2}|[A-Z]{1,3}\d[a-z]?\d{0,2}|Jg\.?\s*\d+)$/.test(t) && rest.length >= 2) klasse = t; else rest.push(t); }
+    for (const t of parts) { if (/^\(?(m|w|d|männlich|weiblich|divers)\)?$/i.test(t)) g = { m: 'männlich', w: 'weiblich', d: 'divers' }[t.replace('(', '')[0].toLowerCase()]; else if (/^(\d{1,2}[a-zA-Z]{0,2}|[A-Z]{1,3}\d[a-z]?\d{0,2}|Jg\.?\s*\d+)$/.test(t) && rest.length >= 2) klasse = t; else rest.push(t); }
     if (line.includes(',') && !line.includes('\t') && !line.includes(';')) { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
-    else if (parts.length > 1 && (line.includes('\t') || line.includes(';'))) { name = rest[0] || ''; vorname = rest[1] || ''; if (!klasse && rest[2]) klasse = rest[2]; }
+    else if (parts.length > 1 && (line.includes('\t') || line.includes(';'))) { if ((rest[0] || '').includes(',')) { const i = rest[0].indexOf(','); name = rest[0].slice(0, i).trim(); vorname = rest[0].slice(i + 1).trim(); if (!klasse && rest[1]) klasse = rest[1]; } else { name = rest[0] || ''; vorname = rest[1] || ''; if (!klasse && rest[2]) klasse = rest[2]; } }
     else if (order === 'vn') { name = rest[rest.length - 1] || ''; vorname = rest.slice(0, -1).join(' '); }
     else { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
     if (name || vorname) out.push({ name, vorname, klasse, geschlecht: g });
@@ -244,7 +244,7 @@ const STEPS = [
   intro: 'Wer ist angemeldet? Die Liste wird für Zahlungseingänge, Stornos und die Abrechnung gebraucht.',
   status: d => d.schueler.length && d.schueler.every(x => x.name && x.geschlecht) ? 'done' : (d.schueler.length ? 'warn' : ''),
   render: d => {
-    let h = `<div class="flex" style="margin-bottom:12px"><button class="btn primary" data-act="pasteList">${ICON.plus}Liste einfügen</button><button class="btn" data-act="addStudent">Einzeln hinzufügen</button>${d.schueler.length > 1 ? `<button class="btn" data-act="sortStudents">Nach Klasse und Name sortieren</button>` : ''}</div>`;
+    let h = `<div class="flex" style="margin-bottom:12px"><button class="btn primary" data-act="pasteList">${ICON.plus}Schülerliste importieren</button><button class="btn" data-act="addStudent">Einzeln hinzufügen</button>${d.schueler.length > 1 ? `<button class="btn" data-act="sortStudents">Nach Klasse und Name sortieren</button>` : ''}</div>`;
     if (d.schueler.length) {
       const nm = d.schueler.filter(x => !x.geschlecht).length;
       if (nm) h += UI.msg('warn', `Bei ${nm} Person(en) fehlt noch das Geschlecht (wird für die Abrechnung gezählt).`);

@@ -214,6 +214,8 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
 .help-new{font-size:.7rem;font-weight:700;color:#7a5216;background:#fff3e2;border:1px solid #efcf9c;border-radius:6px;padding:0 6px;vertical-align:2px}
 .cu-done .cu-news{height:36px;padding:0 12px;border:1px solid #9fd3b4;border-radius:9px;background:#fff;color:#1f7a45;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
 @media(max-width:640px){.help-body{flex-direction:column}.help-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--grid);padding:8px}.help-nav button{white-space:nowrap}.help-head{flex-wrap:wrap}.help-search{order:3;flex-basis:100%}.help-content{padding:14px 16px 20px}}
+/* Listenimport */
+.rl-list{max-height:44vh;overflow:auto;padding-right:4px}.rl-list .check{margin:6px 0}
 /* Backup-Menü */
 .tabmenu{position:fixed;z-index:60;min-width:240px;padding:6px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px}
 .tabmenu[hidden]{display:none}
@@ -950,7 +952,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 10; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 11; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1322,9 +1324,9 @@ function parseList(txt, order) {
     if (!parts) { const m = /^([^,]+),\s*(.+)$/.exec(line); if (m) parts = [m[1], ...m[2].split(/\s+/)]; else parts = line.split(/\s+/); if (!m && order === 'vn') { /* Vorname Nachname */ } }
     parts = parts.map(s => s.trim()).filter(Boolean);
     const rest = [];
-    for (const t of parts) { if (/^(m|w|d|männlich|weiblich|divers)$/i.test(t)) g = { m: 'männlich', w: 'weiblich', d: 'divers' }[t[0].toLowerCase()]; else if (/^(\d{1,2}[a-zA-Z]{0,2}|[A-Z]{1,3}\d[a-z]?\d{0,2}|Jg\.?\s*\d+)$/.test(t) && rest.length >= 2) klasse = t; else rest.push(t); }
+    for (const t of parts) { if (/^\(?(m|w|d|männlich|weiblich|divers)\)?$/i.test(t)) g = { m: 'männlich', w: 'weiblich', d: 'divers' }[t.replace('(', '')[0].toLowerCase()]; else if (/^(\d{1,2}[a-zA-Z]{0,2}|[A-Z]{1,3}\d[a-z]?\d{0,2}|Jg\.?\s*\d+)$/.test(t) && rest.length >= 2) klasse = t; else rest.push(t); }
     if (line.includes(',') && !line.includes('\t') && !line.includes(';')) { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
-    else if (parts.length > 1 && (line.includes('\t') || line.includes(';'))) { name = rest[0] || ''; vorname = rest[1] || ''; if (!klasse && rest[2]) klasse = rest[2]; }
+    else if (parts.length > 1 && (line.includes('\t') || line.includes(';'))) { if ((rest[0] || '').includes(',')) { const i = rest[0].indexOf(','); name = rest[0].slice(0, i).trim(); vorname = rest[0].slice(i + 1).trim(); if (!klasse && rest[1]) klasse = rest[1]; } else { name = rest[0] || ''; vorname = rest[1] || ''; if (!klasse && rest[2]) klasse = rest[2]; } }
     else if (order === 'vn') { name = rest[rest.length - 1] || ''; vorname = rest.slice(0, -1).join(' '); }
     else { name = rest[0] || ''; vorname = rest.slice(1).join(' '); }
     if (name || vorname) out.push({ name, vorname, klasse, geschlecht: g });
@@ -1510,7 +1512,7 @@ const STEPS = [
   intro: 'Wer ist angemeldet? Die Liste wird für Zahlungseingänge, Stornos und die Abrechnung gebraucht.',
   status: d => d.schueler.length && d.schueler.every(x => x.name && x.geschlecht) ? 'done' : (d.schueler.length ? 'warn' : ''),
   render: d => {
-    let h = `<div class="flex" style="margin-bottom:12px"><button class="btn primary" data-act="pasteList">${ICON.plus}Liste einfügen</button><button class="btn" data-act="addStudent">Einzeln hinzufügen</button>${d.schueler.length > 1 ? `<button class="btn" data-act="sortStudents">Nach Klasse und Name sortieren</button>` : ''}</div>`;
+    let h = `<div class="flex" style="margin-bottom:12px"><button class="btn primary" data-act="pasteList">${ICON.plus}Schülerliste importieren</button><button class="btn" data-act="addStudent">Einzeln hinzufügen</button>${d.schueler.length > 1 ? `<button class="btn" data-act="sortStudents">Nach Klasse und Name sortieren</button>` : ''}</div>`;
     if (d.schueler.length) {
       const nm = d.schueler.filter(x => !x.geschlecht).length;
       if (nm) h += UI.msg('warn', `Bei ${nm} Person(en) fehlt noch das Geschlecht (wird für die Abrechnung gezählt).`);
@@ -1751,6 +1753,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Schülerlisten wie im Classroom-Manager', 'Die Klassen- und Kurslisten der Schule als PDF einlesen – mehrere Klassen auf einmal ankreuzen, Geschlecht aus der Liste (bei Kurslisten als Vorschlag aus dem Vornamen). Auch Excel-Listen und eingefügter Text gehen.', 'Anmeldung · Teilnehmerliste', '0.11'],
       ['Backup als HTML-Datei', 'Das Backup ist jetzt eine HTML-Datei wie im Classroom-Manager: Doppelklick zeigt im Browser alle Fahrten mit Beiträgen, Eingängen und Teilnehmerlisten; die Vorschau im Finder zeigt eine kurze Übersicht. Zum Wiederherstellen „Backup → Öffnen …“.', 'Backup oben rechts', '0.10'],
       ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
       ['iPhone-Ansicht', 'Auf dem iPhone stehen die Phasen als Leiste unten – wie im Classroom-Manager.', 'iPhone', '0.09'],
@@ -1782,7 +1785,7 @@ const HELP = (() => {
       ['Zahlungsweise', 'Versicherung, Raten und Zahlungsziele. Die Datei schlägt die 1. Rate vor (mit Versicherung 40 %, sonst 60 %, auf 10 € aufgerundet). Zahlungsziele dürfen nicht auf ein Wochenende fallen.'],
       ['Elternbrief 1', 'Titel und Text mit „Kopieren“ übernehmen und in das IServ-Elternbriefmodul einfügen. Text prüfen, unter „Weitere Absender“ das Sekretariat eintragen, Rückmeldung „Zustimmen / Ablehnen“ wählen.'],
       ['Einverständniserklärung', '„Einverständniserklärung drucken“ erzeugt die zwei Seiten zum Austeilen – beidseitig drucken (lange Kante).'],
-      ['Teilnehmerliste', '„Liste einfügen“: Namen aus Excel oder einer PDF-Liste einfügen (eine Zeile pro Person, z. B. „Nachname, Vorname“). Klasse und Geschlecht werden erkannt, wenn sie in der Zeile stehen; das Geschlecht lässt sich auch per m/w/d antippen.'],
+      ['Teilnehmerliste', '„Schülerliste importieren“ liest die Klassenlisten der Schule als PDF (wie im Classroom-Manager): alle betroffenen Klassen ankreuzen – Name, Vorname, Klasse und Geschlecht werden übernommen, die Anzahl wird mit der Fußzeile des PDF verglichen. Kurslisten der Oberstufe gehen auch; das Geschlecht wird dann aus dem Vornamen vorgeschlagen. Alternativ eine Excel-Datei oder eingefügter Text. Doppelte Namen werden übersprungen.'],
       ['Genehmigung & Dienstreise', 'Uhrzeiten und Unterrichtsstunden für den Antrag „GenehmigungDR“. Den Antrag aus der gespeicherten Excel-Datei drucken.'],
       ['Zahlungseingänge', 'Eingänge laut Kontoauszug eintragen. Der Betrag-Knopf neben dem Feld trägt die fällige Rate mit einem Tipp ein. Der Status zeigt „ok“, „zu wenig“ oder „zu viel“.'],
       ['Abmeldungen', '„Erstattung“: kommt so früh, dass keine Kosten entstehen. „Storno“: Es fallen Kosten an (abzüglich Versicherung und weiterer Kosten). Vorher mit der Fahrtenkoordination sprechen.']] },
@@ -1952,6 +1955,128 @@ const PH_ICONS = {
   3: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M4 11h16M8 19v-3M16 19v-3"/>',
   4: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
+
+// ---------- Geschlecht aus dem Vornamen vorschlagen (Liste aus dem Classroom-Manager) ----------
+// Nur Vorschlag für Kurslisten ohne (m/w). Gelernte Vornamen des Classroom-Managers (gleiche Adresse, gleicher Browser) werden mitbenutzt.
+const GENDER = (() => {
+  const W = new Set("aaliyah abby ada adela adele adelina adriana agata agathe agnes aileen aimee aisha aiyana alana alba aleksandra alena alessia alexa alexandra alexia alia alice alicia alina aline alisa alissa aliya aliyah allegra alma almila alva alyssa amalia amanda amelia amelie amelie-sophie amelina amina amira amy ana anastasia anastasiya andrea anela angela angelika angelina anika anissa anita anja anjali ann anna anna-lena annabell annabella annabelle annalena anne annelie annemarie annette anni annika annkathrin antje antonella antonia anya april arabella aria ariana arina arya asena asli asya aurelia ava ayla aylin ayse aysel aysun azra barbara beatrice beatrix belinda bella bente berit berivan bettina betty bianca birgit birte blanka brigitte britta bruna büsra camila camilla canan cara carina carla carlotta carmen carolin caroline cassandra catharina catherine cecilia celina celine chantal charleen charlotte chiara chloe christa christiane christin christina cindy clara clarissa claudia cora corinna cornelia dalia dana daniela daria darja dayana defne delia denise derya diana dilan dilara dilay dora doreen dorothea dorothee dunja ebru ece eda edda edith ela elaine elena elfriede eliana eliane elif elin elina elisa elisabeth elise eliza ella elle ellen ellie elly elodie eloise elsa else elvira ema emelie emely emilia emilie emily emina emine emma emmely emmi emmy enya erika esma esmeralda esra estelle ester esther eva evelin evelyn ewa fabienne fatima fatma felicia felicitas feline fenja filippa fine finja fiona franca franziska frauke frida frieda friederike gabriela gabriele gina giulia gloria greta gretchen grete gudrun gül gülsüm hafsa hailey hana hanna hannah hannelore hatice havin hayat hedda heidi helen helena helene helin henriette henrike hermine hilal hira ida ilayda ilka ilona imke ina ines inga ingrid inka irem irene irina iris irmgard isabel isabell isabella isabelle isra ivana jacqueline jamila jana janina janne jasmin jasmina jella jennifer jenny jessica jette jillian joana johanna jolie jolien jolina jorinde josefine josephine judith jula jule julia juliana julie juliette jutta kamila karin karina karla karolina kassandra katarina katharina kathrin katja katrin keira kerstin kiara kim-lea kira klara klaudia klementine kristin lana lanah lara larissa laura laureen lavinia layla lea leah leefke leentje leila lena lene leni leni-marie leona leonie leticia leyla lia liana liane lieke lilia lilian liliana lilli lillian lilly lily lina linda line linn linnea lisa lisann liv liz lotta lotte lou louisa louise luana lucia lucie lucy luisa luise lydia madita madleen madlen magdalena maike maila mailin maja malak malea malia malin malina manja manuela mara mareike maren maresa margarete margot maria mariam marie marie-sophie marieke mariella marike marina marion marit marla marleen marlen marlena marlene marta martha martina mary maryam mathilda mathilde matilda maya medina meike melanie melek melina melis melisa melissa merle merve mia michaela mila milena mina mira miray miriam mona monika muriel nadia nadine nadja naomi natalia natalie nathalie nayla nehir nela nele nelly nesrin nicole nike nina nisa noemi nora norah odette olga olivia ottilie paula paulina pauline petra philippa phoebe pia rabia rahel ramona rebecca rebekka regina renate ricarda rieke rita romy ronja rosa rosalie rosemarie ruth sabine sabrina safiya sahra salma salome samira sandra sara sarah saskia selin selina selma serap serena sevgi sibel sienna silke simone sina smilla sofia sofie sonja sophia sophie stefanie stella stephanie susanne svenja svetlana sylvia tabea talia tamara tamila tania tanja tatjana teresa thea theresa therese tilda tina tomke tomma tuana ulrike ursula valentina valeria valerie vanessa vera verena veronika victoria viktoria vivian viviane wenke wiebke wilma xenia yara yasemin yasmin yeliz ylvi ylvie yvonne zehra zeynep zoe zoey zofia zoé".split(' '));
+  const M = new Set("aaron abdul abdullah adam adem adrian ahmad ahmed ahmet aiden alan albert alessandro alessio alexander alfred ali alim amin amir anas andre andreas andrej andrzej angelo anton antonio aras arda ari arian arik armin arne arthur artur arvid aurel axel ayaz aziz bastian ben benedikt benjamin benno bent berat bernd bernhard bjarne björn boris bruno burak calvin can carl carlo carlos carsten cedric christian christoph christopher claas clemens colin conrad constantin cornelius curt damian daniel danny dario darius david davide dean dennis devin diego dieter dimitri dirk dominic dominik dustin eddie edgar eduard edward efe egon eliah elias elijah emil emilio emir emre enes enno enrico eric erik ernst erwin eymen fabian fabio falk faruk felix ferdinand fiete filip finley finn finnlay florian flynn francesco frank franz frederick frederik friedrich fritz fynn gabriel georg george gerhard gerrit giovanni gregor gustav günter hamza hannes hans harald harry hasan hauke heiko heinrich heinz helmut hendrik henning henri henrik henry herbert hermann hinnerk hugo hüseyin ian ibrahim igor ilias ilja ivan jacob jakob jamal james jan janek janik jannes jannik jannis jarne jaron jason jasper jayden jelte jens jeremias jeremy jesper joachim joel johan johann johannes john jon jona jonah jonas jonathan jonte joop joost joris jose josef joseph joshua julian julius jun justin justus jürgen kaan karim karl karsten kasimir keanu keno kerem kevin kian kilian klaas klaus konrad konstantin kristian krzysztof kurt lars lasse laurenz laurin leander lenn lennard lennart lennert lennox lenny leo leon leonard leonardo leonhard leopold levi levin liam linus lio lion lorenz lorenzo louis luan lucas ludwig luis luka lukas luke lutz magnus maik malo malte manfred manuel marc marcel marco marcus mario marius mark markus martin marvin mathis mats matteo matthias mattis max maxim maximilian mehmet mehrdad merlin michael michel miguel mikail mike milan milo mirko mohamed mohammad mohammed moritz muhammed murat mustafa nathan neo nick niclas nico nicolas niels niklas nikolai nikolas nils noah noel norbert ocke ole oliver omar onno oscar oskar otto pascal patrick paul paulo peer pepe per peter philip philipp pierre piet quentin rafael ralf ramon ramy raphael rasmus reinhard rene richard rico robert roland roman ron ronny rudolf ryan rüdiger sachar sami samir samuel sandro sebastian sem semih sergej serkan severin simon stefan steffen stephan sven tade tamme tammo teo theo thies thilo thomas thorben thore thorge thorsten till tilo tim timo tjark tjorben tobias tom tommy torben torsten tristan ufuk ugur ulrich umut uwe valentin viktor vincent vinzent volker walter werner wiktor wilhelm willi william wolfgang wout xaver yannick yannik yasin yigit yunus yusuf zacharias zeki".split(' '));
+  const A = new Set("alex bo charlie chris deniz eden eike emery gabi jamie jean jessie jo jules kai kaya kim luca maxi mika mischa nikita nikola noa nour robin sam sascha sky taylor toni vanja yuri".split(' '));
+  const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const look = n => { for (const c of [n, plain(n)]) { if (A.has(c)) return '?'; if (W.has(c)) return 'w'; if (M.has(c)) return 'm'; } return null; };
+  const KEY = 'notenrechner-vornamen-gelernt-v1';
+  const learned = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  const first = v => String(v || '').trim().split(/\s+/)[0].toLowerCase();
+  function guess(vorname) { const f = first(vorname); if (!f) return ''; const L = learned(); const one = n => { for (const c of [n, plain(n)]) if (L[c] && L[c].g) return L[c].g; return look(n); };
+    let g = one(f); if (!g && f.includes('-')) g = one(f.split('-')[0]); return g === 'm' ? 'männlich' : g === 'w' ? 'weiblich' : ''; }
+  return { guess };
+})();
+
+// ---------- Schülerlisten importieren (wie im Classroom-Manager) ----------
+// Klassenlisten der Schule als PDF: Kopfzeile „5a; Lehrkräfte“, Zeilen „Nachname, Vorname (m/w/d)“, Fußzeile „weiblich: 14 / männlich: 16 / divers: 0“.
+// Kurslisten (Indiware, Oberstufe): „Kursliste EK1e28 - Erdkunde Kurs 1 (erh. Niveau)“, Zeilen „1 Nachname, Vorname P3“.
+// Alles läuft auf dem Gerät; der PDF-Leser (pdf.js) wird erst bei Bedarf geladen.
+const ROSTER = (() => {
+  let loading = null;
+  const loadScript = name => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/' + name + '.js'; s.onload = res; s.onerror = () => rej(new Error('Der PDF-Leser konnte nicht geladen werden. Bitte die Internetverbindung prüfen oder die App neu laden.')); document.head.append(s); });
+  async function library() {
+    if (window.pdfjsLib && window.pdfjsLib.getDocument && window.pdfjsWorker && window.pdfjsWorker.WorkerMessageHandler) return window.pdfjsLib;
+    loading = loading || (async () => { if (!(window.pdfjsWorker && window.pdfjsWorker.WorkerMessageHandler)) await loadScript('pdfjs-worker'); if (!(window.pdfjsLib && window.pdfjsLib.getDocument)) await loadScript('pdfjs'); })();
+    try { await loading; } catch (e) { loading = null; throw e; }
+    return window.pdfjsLib;
+  }
+  async function pageLines(page) {
+    const content = await page.getTextContent(), rows = [];
+    for (const item of content.items) { const text = String(item.str || ''); if (!text.trim()) continue; const x = item.transform[4], y = item.transform[5]; let row = rows.find(r => Math.abs(r.y - y) < 2.5); if (!row) { row = { y, parts: [] }; rows.push(row); } row.parts.push({ x, text }); }
+    rows.sort((a, b) => b.y - a.y);
+    const lines = rows.map(r => r.parts.sort((a, b) => a.x - b.x).map(p => p.text).join(' ').replace(/\s+/g, ' ').trim().normalize('NFC'));
+    return lines.reduce((all, line) => { if (/^\(\s*[mwd]\s*\)$/i.test(line) && all.length) all[all.length - 1] += ' ' + line; else all.push(line); return all; }, []);
+  }
+  function parseCourse(lines) {
+    const head = lines.find(l => /^Kursliste\s+\S+\s*-\s*/.test(l)), m = head.match(/^Kursliste\s+(\S+)\s*-\s*(.+)$/);
+    const students = [], numbers = [];
+    for (const line of lines) { const r = line.match(/^(\d{1,3})\s+(.+?,\s*.+?)(?:\s+P[1-5])?$/); if (r) { numbers.push(+r[1]); students.push({ name: r[2].replace(/\s*,\s*/, ', ').trim(), gender: '' }); } }
+    return { kind: 'course', label: m[1], description: m[2].trim(), students, numbers, foot: null };
+  }
+  function parsePage(lines) {
+    if (lines.some(l => /^Kursliste\s+\S+\s*-\s*/.test(l))) return parseCourse(lines);
+    const head = lines.find(l => /^[0-9]{1,2}\s*[a-z]{0,3}\s*;/i.test(l) || /^(Q[12]|EF|E[12]|J[12]|1[1-3]\s*[a-z]?)\s*;/i.test(l));
+    const students = [];
+    for (const line of lines) { const m = line.match(/^(.+?,\s*.+?)\s*\(\s*([mwd])\s*\)$/i); if (m) students.push({ name: m[1].replace(/\s*,\s*/, ', ').trim(), gender: m[2].toLowerCase() }); }
+    const foot = lines.map(l => l.match(/weiblich:\s*(\d+)\s*\/\s*männlich:\s*(\d+)(?:\s*\/\s*divers:\s*(\d+))?/i)).find(Boolean);
+    return { kind: 'class', label: head ? head.split(';')[0].trim() : '', students, foot: foot ? { w: +foot[1], m: +foot[2], d: +(foot[3] || 0) } : null };
+  }
+  async function readPdf(file) {
+    if (file.size > 30 * 1024 * 1024) throw new Error('Bitte ein PDF bis 30 MB auswählen.');
+    const pdfjs = await library(), data = new Uint8Array(await file.arrayBuffer());
+    let doc; try { doc = await pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise; } catch (e) { throw new Error(/password/i.test((e && (e.name || e.message)) || '') ? 'Das PDF ist mit einem Passwort geschützt.' : 'Das PDF konnte nicht gelesen werden.'); }
+    const classes = [];
+    try { for (let n = 1; n <= doc.numPages; n++) { const page = parsePage(await pageLines(await doc.getPage(n))); if (!page.students.length && !page.label) continue; const last = classes[classes.length - 1];
+      if (!page.label && last) { last.students.push(...page.students); if (page.numbers) last.numbers = [...(last.numbers || []), ...page.numbers]; if (page.foot) last.foot = page.foot; continue; }
+      classes.push({ ...page, label: page.label || 'Seite ' + n }); } } finally { try { doc.destroy(); } catch (e) {} }
+    if (!classes.some(c => c.students.length)) throw new Error('Im PDF wurden keine Namen gefunden (erwartet: Klassenliste „Nachname, Vorname (m/w)“ oder Kursliste). Enthält das PDF echten Text (kein eingescanntes Bild)?');
+    for (const c of classes) { c.counts = { w: 0, m: 0, d: 0 }; for (const s of c.students) if (s.gender) c.counts[s.gender]++;
+      c.matches = c.kind === 'course' ? c.numbers.every((v, i) => v === i + 1) : !c.foot || (c.foot.w === c.counts.w && c.foot.m === c.counts.m && c.foot.d === c.counts.d);
+      c.classPart = c.kind === 'course' ? ((c.description.match(/(?:^|\s)(\d{1,2}[a-z])(?=\s|$)/i) || [])[1] || '') : c.label; }
+    return classes.filter(c => c.students.length);
+  }
+  // Excel-Liste: erstes Blatt als Tabulator-Text
+  async function readXlsx(file) {
+    const book = await XL.load(await file.arrayBuffer()), sh = book.sheets.find(s => !s.hidden) || book.sheets[0], cells = book.cells[sh.name], rows = new Map();
+    for (const [ref, c] of cells) { const p = XL.splitRef(ref); if (!p || c.v == null || c.v === '') continue; if (!rows.has(p.r)) rows.set(p.r, []); rows.get(p.r)[p.c - 1] = String(c.v); }
+    return [...rows.keys()].sort((a, b) => a - b).map(r => Array.from(rows.get(r), v => v || '').join('\t')).filter(l => l.trim() && !/^(name|nachname)\b/i.test(l.trim())).join('\n');
+  }
+  const G = { m: 'männlich', w: 'weiblich', d: 'divers' };
+  const split = full => { const i = full.indexOf(','); return i < 0 ? { name: full.trim(), vorname: '' } : { name: full.slice(0, i).trim(), vorname: full.slice(i + 1).trim() }; };
+
+  // ---------- Dialog ----------
+  function open() {
+    let classes = null, sel = new Set(), textMode = false;
+    dialog(`<h2>Schülerliste importieren</h2>
+      <p class="muted small just">Am einfachsten mit den Klassen- oder Kurslisten der Schule als PDF – wie im Classroom-Manager. Bei einer Exkursion mit mehreren Klassen einfach alle betroffenen Klassen ankreuzen. Alles bleibt auf diesem Gerät.</p>
+      <div class="flex" style="margin:12px 0"><button class="btn primary" id="rlPdf">${ICON.up}PDF der Schule wählen …</button><button class="btn" id="rlXlsx">Excel-Datei …</button><button class="btn" id="rlText">Text einfügen</button></div>
+      <input type="file" id="rlFile" hidden><div id="rlBody"></div>
+      <div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="rlOk" disabled>Übernehmen</button></div>`);
+    const body = $('#rlBody'), ok = $('#rlOk'), inp = $('#rlFile');
+    const people = () => {
+      if (textMode) { const l = parseList($('#plTxt').value, $('#plOrder').value), kl = $('#plKl').value.trim(); return l.map(x => ({ ...x, klasse: x.klasse || kl })); }
+      if (!classes) return [];
+      return [...sel].sort((a, b) => a - b).flatMap(i => { const c = classes[i]; return c.students.map(s => { const n = split(s.name); return { ...n, klasse: c.kind === 'course' ? (c.classPart || c.label) : c.label, geschlecht: G[s.gender] || GENDER.guess(n.vorname), guessed: !s.gender }; }); });
+    };
+    const summary = () => { const p = people(); ok.disabled = !p.length; ok.textContent = p.length ? `${p.length} übernehmen` : 'Übernehmen'; const s = $('#rlSum'); if (!s) return;
+      const m = p.filter(x => x.geschlecht === 'männlich').length, w = p.filter(x => x.geschlecht === 'weiblich').length, o = p.length - m - w, g = p.filter(x => x.guessed && x.geschlecht).length;
+      s.innerHTML = p.length ? `${p.length} Schüler/innen · ${w} w, ${m} m${o ? `, ${o} ohne Angabe` : ''}${g ? ` · ${g}× Geschlecht aus dem Vornamen vorgeschlagen – bitte prüfen` : ''}` : 'Bitte mindestens eine Klasse ankreuzen.'; };
+    function drawClasses() {
+      textMode = false;
+      body.innerHTML = `<div class="muted small" style="margin-bottom:6px">${classes.length} ${classes.length === 1 ? 'Liste' : 'Listen'} im PDF:</div><div class="rl-list">${classes.map((c, i) => {
+        const n = c.counts, parts = c.kind === 'course' ? `${c.students.length} Schüler/innen` : `${c.students.length} · ${n.w} w, ${n.m} m${n.d ? ', ' + n.d + ' d' : ''}`;
+        return `<label class="check${sel.has(i) ? ' on' : ''}"><input type="checkbox" data-c="${i}"${sel.has(i) ? ' checked' : ''}><span><b>${esc(c.kind === 'course' ? c.label + ' – ' + c.description : 'Klasse ' + c.label)}</b><small>${esc(parts)}${c.matches ? (c.foot ? ' · stimmt mit der Fußzeile überein' : c.kind === 'course' ? ' · Nummerierung lückenlos' : '') : ' · <span class="bad">Achtung: bitte mit dem PDF vergleichen</span>'}</small></span></label>`; }).join('')}</div>
+        <div class="msg info" style="margin-top:10px"><div id="rlSum"></div></div>`;
+      body.querySelectorAll('[data-c]').forEach(cb => cb.onchange = () => { const i = +cb.dataset.c; cb.checked ? sel.add(i) : sel.delete(i); cb.closest('.check').classList.toggle('on', cb.checked); summary(); });
+      summary();
+    }
+    function drawText(txt) {
+      textMode = true;
+      body.innerHTML = `<div class="flex" style="margin:8px 0"><span class="small muted">Ohne Komma bedeutet die Reihenfolge:</span><select id="plOrder"><option value="nv">Nachname Vorname</option><option value="vn">Vorname Nachname</option></select><span class="small muted">Klasse für alle:</span><input type="text" id="plKl" class="w-s" placeholder="7a"></div>
+        <textarea id="plTxt" rows="9" placeholder="Muster, Anna (w)\nBeispiel, Ben (m)"></textarea><div class="msg info" style="margin-top:10px"><div id="rlSum"></div></div>`;
+      $('#plTxt').value = (txt || '').replace(/\s*\(\s*([mwd])\s*\)\s*$/gim, '\t$1');
+      ['plTxt', 'plOrder', 'plKl'].forEach(id => $('#' + id).addEventListener('input', summary)); summary();
+    }
+    $('#rlPdf').onclick = () => { inp.accept = 'application/pdf,.pdf'; inp.click(); };
+    $('#rlXlsx').onclick = () => { inp.accept = '.xlsx,.csv,.txt'; inp.click(); };
+    $('#rlText').onclick = () => drawText('');
+    inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return;
+      try { if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { body.innerHTML = '<p class="muted">PDF wird gelesen …</p>'; classes = await readPdf(f); sel = new Set(classes.length === 1 ? [0] : []); drawClasses(); }
+        else if (/\.xlsx$/i.test(f.name)) drawText(await readXlsx(f)); else drawText((await f.text()).replace(/^﻿/, '')); }
+      catch (e) { body.innerHTML = UI.msg('bad', esc(e.message)); } };
+    ok.onclick = () => { const d = P(), have = new Set(d.schueler.map(x => (x.name + '|' + x.vorname).toLowerCase())); let n = 0, dup = 0;
+      for (const x of people()) { const k = (x.name + '|' + x.vorname).toLowerCase(); if (have.has(k)) { dup++; continue; } have.add(k); n++;
+        d.schueler.push({ id: MODEL.uid(), name: x.name, vorname: x.vorname, klasse: x.klasse || '', geschlecht: x.geschlecht || '', geb: '', but: false, e1: null, e2: null, e3: null, teilnahme: 'ja', rueck: '', teilSpende: null, stornoRRV: null, stornoKosten: null }); }
+      $('#dlg').close(); dirty(); render(); toast(`${n} Schüler/innen übernommen${dup ? ` (${dup} waren schon in der Liste)` : ''}`); };
+  }
+  return { open, readPdf };
+})();
+ACT.pasteList = () => ROSTER.open();
 
 </script>
 </body>
