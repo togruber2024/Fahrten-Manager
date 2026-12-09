@@ -92,7 +92,7 @@ ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
 // ---------- Tagesexkursion: unnötige Angaben passend vorbelegen ----------
 function applyTagDefaults(d) {
   let ch = false; const set = (k, v) => { if (!d[k]) { d[k] = v; ch = true; } };
-  set('rrv', 'nein'); set('raten', 'nein'); set('verpflegung', 'ohne'); set('fahrrad', 'nein'); set('schwimmen', 'nein'); set('land', 'Inland');
+  set('rrv', 'nein'); set('raten', 'nein'); set('lkZahlen', 'nein'); set('verpflegung', 'ohne'); set('fahrrad', 'nein'); set('schwimmen', 'nein'); set('land', 'Inland');
   if (d.alternativ) { d.alternativ = ''; ch = true; }
   if (ch) dirty();
 }
@@ -165,6 +165,9 @@ const STEPS = [
     return `<div class="grid g3" style="gap:16px;margin-bottom:8px"><div class="card kpi"><div class="l">Ausgaben gesamt</div><div class="v">${UI.live('Kostenplan', 'G41', 'eur')}</div></div>
       <div class="card kpi"><div class="l">Teilnehmende</div><div class="v">${UI.live('Kostenplan', 'H9', 'int')}</div></div>
       <div class="card kpi"><div class="l">Reisekosten pro Person</div><div class="v">${UI.live('Kostenplan', 'H42', 'eur')}</div><div class="d">aufgerundet auf volle Cent</div></div></div>` +
+      UI.q('Zahlen die Lehrkräfte den Beitrag auch?', 'Regelfall: Ja – der Beitrag wird vorläufig ausgesetzt und später über die Reisekostenrechnung verrechnet. Bei „Nein“ fahren die Lehrkräfte kostenlos mit: Sie zählen bei den Kosten nicht mit, die Schülerinnen und Schüler tragen die Kosten allein, und die Lehrkräfte verzichten auf die Reisekostenvergütung (keine RKR nötig). Bei Tagesfahrten mit kleinen Beträgen meist sinnvoll, bei Klassenfahrten nicht.',
+        UI.seg('lkZahlen', [['ja', 'Ja, mit Zahlungsaussetzung'], ['nein', 'Nein, Lehrkräfte fahren kostenlos mit']])) +
+      (MODEL.lkFrei(d) ? UI.msg('info', 'Kostenplan und Abrechnung rechnen jetzt mit 0 Lehrkräften; in der Reisekostenrechnung wird „Verzichtserklärung liegt vor“ angekreuzt. Falls der Kostenplan schon mit Lehrkräften genehmigt wurde, kurz mit der Fahrtenkoordination abstimmen.') + (d.ausgaben.some(x => +x.lk > 0) ? UI.msg('warn', 'Bei den Ausgaben stehen Beträge „pro Lehrkraft“. Die werden jetzt nicht mehr mitgerechnet – falls sie wirklich anfallen, als Gruppenbetrag eintragen.') : '') : '') +
       UI.q('Welchen Teilnahmebeitrag sollen alle zahlen?', 'Empfehlung: ca. 5 bis 15 € Puffer über den Reisekosten.', `<div class="row">${UI.f('Beitrag pro Person (€)', UI.num('beitrag'))}${sug && d.beitrag !== sug ? `<button class="btn sm" data-set="beitrag" data-val="${sug}" style="margin-bottom:4px">${eur(sug)} übernehmen</button>` : ''}</div>`) +
       `<div data-livefn="restMsg">${LIVE.restMsg()}</div>`;
   } },
@@ -379,6 +382,7 @@ const STEPS = [
   status: d => d.done.rkr ? 'done' : '',
   render: d => {
     const ap = MODEL.aufsicht(d); if (!ap.length) return UI.msg('info', 'Zuerst im Schritt „Begleitung“ die Lehrkräfte eintragen.');
+    if (MODEL.lkFrei(d)) return UI.msg('ok', 'Die Lehrkräfte fahren kostenlos mit und verzichten auf die Reisekostenvergütung – eine Reisekostenrechnung ist nicht nötig.') + UI.todo('rkr', 'Erledigt (keine Reisekostenrechnung)');
     if (!d.rkrPerson || !pers(d.rkrPerson)) d.rkrPerson = ap[0].id;
     const i = d.personen.indexOf(pers(d.rkrPerson)), p = d.personen[i], b = `personen.${i}.rkr`;
     let h = UI.q('Für wen?', '', UI.chips('rkrPerson', ap.map(x => [x.id, MODEL.anredeName(x)])));

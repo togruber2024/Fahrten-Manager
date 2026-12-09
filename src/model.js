@@ -31,7 +31,7 @@ const MODEL = (() => {
       abrKopf: null, abrSusM: null, abrSusW: null, abrLkM: null, abrLkW: null, abrEinnahmen: null, abrAusgaben: null, abrEintritte: '', kontostand: null,
       frist3: '', mittel: null, lkVollRueck: null, zahlungszielLk: '',
       rkrPerson: '', genehmigtAm: '', grenzeHinOrt: '', grenzeRueckOrt: '', grenzeHinZeit: '', grenzeRueckZeit: '', zuschussVon: '', altBerechnung: 'nein', verzicht: false, rkrOrtDatum: '',
-      done: {}, notizen: '', tagAus: '',
+      done: {}, notizen: '', tagAus: '', lkZahlen: '',
     };
   }
 
@@ -57,7 +57,8 @@ const MODEL = (() => {
   }
   const abrKopf = d => Object.assign(kopf(d), d.abrKopf || {});
   const abrSus = (d, g) => { const k = g === 'männlich' ? 'abrSusM' : 'abrSusW'; if (d[k] != null) return d[k]; if (!d.schueler.length) return g === 'männlich' ? d.susM : d.susW; return reisende(d).filter(x => x.geschlecht === g).length; };
-  const abrLk = (d, g) => { const k = g === 'männlich' ? 'abrLkM' : 'abrLkW'; return d[k] != null ? d[k] : lkCount(d, g); };
+  const lkFrei = d => d.lkZahlen === 'nein';
+  const abrLk = (d, g) => { const k = g === 'männlich' ? 'abrLkM' : 'abrLkW'; return d[k] != null ? d[k] : (lkFrei(d) ? 0 : lkCount(d, g)); };
   const abrEin = d => d.abrEinnahmen || d.einnahmen;
   const abrAus = d => d.abrAusgaben || d.ausgaben;
 
@@ -69,7 +70,7 @@ const MODEL = (() => {
     const KP = 'Kostenplan';
     put(KP, 'C4', k.lk); put(KP, 'G4', k.weitere); put(KP, 'C5', s(d.klassen)); put(KP, 'C6', s(d.art)); put(KP, 'G6', s(d.ziel));
     put(KP, 'E7', D(d.von)); put(KP, 'G7', D(d.bis)); put(KP, 'E9', n(d.susM)); put(KP, 'F9', n(d.susW));
-    put(KP, 'E10', d.lkM != null ? n(d.lkM) : (lkCount(d, 'männlich') || '')); put(KP, 'F10', d.lkW != null ? n(d.lkW) : (lkCount(d, 'weiblich') || ''));
+    if (lkFrei(d)) { put(KP, 'E10', 0); put(KP, 'F10', 0); } else { put(KP, 'E10', d.lkM != null ? n(d.lkM) : (lkCount(d, 'männlich') || '')); put(KP, 'F10', d.lkW != null ? n(d.lkW) : (lkCount(d, 'weiblich') || '')); }
     put(KP, 'E13', n(d.beitrag));
     tableKosten(put, KP, d.einnahmen, d.ausgaben);
     put(KP, 'C41', s(d.eintritte));
@@ -102,7 +103,7 @@ const MODEL = (() => {
     // Abrechnung
     const AB = 'Abrechnung', ak = abrKopf(d);
     put(AB, 'C4', s(ak.lk)); put(AB, 'G4', s(ak.weitere)); put(AB, 'C5', s(ak.klassen)); put(AB, 'C6', s(ak.art)); put(AB, 'G6', s(ak.ziel)); put(AB, 'E7', D(ak.von)); put(AB, 'G7', D(ak.bis));
-    put(AB, 'E9', n(abrSus(d, 'männlich'))); put(AB, 'F9', n(abrSus(d, 'weiblich'))); put(AB, 'E10', n(abrLk(d, 'männlich')) || ''); put(AB, 'F10', n(abrLk(d, 'weiblich')) || '');
+    put(AB, 'E9', n(abrSus(d, 'männlich'))); put(AB, 'F9', n(abrSus(d, 'weiblich'))); put(AB, 'E10', lkFrei(d) ? 0 : (n(abrLk(d, 'männlich')) || '')); put(AB, 'F10', lkFrei(d) ? 0 : (n(abrLk(d, 'weiblich')) || ''));
     tableKosten(put, AB, abrEin(d), abrAus(d));
     put(AB, 'C41', s(d.abrEintritte || d.eintritte)); put(AB, 'C45', n(d.kontostand));
     // Storno (Reihenfolge wie FILTER in TN-Verw)
@@ -158,7 +159,8 @@ const MODEL = (() => {
     const zus = abrEin(d).some(x => x.zuschuss === 'ja' && (+x.gruppe || +x.sus || +x.lk));
     put(R, 'A42', filled && zus ? 'X' : ''); put(R, 'T42', filled && zus ? { f: 'L67' } : ''); put(R, 'L44', zus ? s(d.zuschussVon || abrEin(d).filter(x => x.zuschuss === 'ja').map(x => x.text).filter(Boolean).join(', ')) : '');
     put(R, 'A46', p && p.trennungsgeld ? 'X' : '');
-    put(R, 'A50', s(d.rkrOrtDatum)); put(R, 'A52', d.verzicht ? 'X' : ''); put(R, 'N52', d.verzicht ? '' : 'X');
+    const vz = d.verzicht || lkFrei(d);
+    put(R, 'A50', s(d.rkrOrtDatum)); put(R, 'A52', vz ? 'X' : ''); put(R, 'N52', vz ? '' : 'X');
     put(R, 'AP53', s(d.altBerechnung || 'nein'));
   }
 
@@ -196,7 +198,7 @@ const MODEL = (() => {
     d.gruppen.forEach((gr, i) => { const r = 22 + i, a = personById(d, gr.lk1), b = personById(d, gr.lk2);
       if (a) { a.keineAussetzung = !!gs(G, 'E' + r); a.bp = !!gs(G, 'F' + r); } if (b) { b.keineAussetzung = !!gs(G, 'M' + r); b.bp = !!gs(G, 'O' + r); } });
     const wk = gs(KP, 'G4'); if (wk && wk !== weitereKuerzel(d)) d.weitereLk = wk;
-    const em = gn(KP, 'E10'), ew = gn(KP, 'F10'); if (em != null && em !== lkCount(d, 'männlich')) d.lkM = em; if (ew != null && ew !== lkCount(d, 'weiblich')) d.lkW = ew;
+    const em = gn(KP, 'E10'), ew = gn(KP, 'F10'); if (d.personen.length && !em && !ew && (em === 0 || ew === 0)) d.lkZahlen = 'nein'; else if (em != null && em !== lkCount(d, 'männlich')) d.lkM = em; if (ew != null && ew !== lkCount(d, 'weiblich')) d.lkW = ew;
     d.frist1 = gd('Elternbrief1', 'C3');
     d.stichtag = gd(TV, 'G4'); d.rate3 = gn(TV, 'M7');
     const stornoRows = [];
@@ -255,6 +257,6 @@ const MODEL = (() => {
     return { v: ctx.value, edits, ov };
   }
 
-  return { LISTS, KOSTENART_TEXT, blank, buildEdits, readState, calc, uid, anredeName, gender, aufsicht, alleLk, verantwortlich, personById, reisende, abrKopf, abrEin, abrAus, kopf };
+  return { lkFrei, LISTS, KOSTENART_TEXT, blank, buildEdits, readState, calc, uid, anredeName, gender, aufsicht, alleLk, verantwortlich, personById, reisende, abrKopf, abrEin, abrAus, kopf };
 })();
 if (typeof module !== 'undefined') module.exports = MODEL;
