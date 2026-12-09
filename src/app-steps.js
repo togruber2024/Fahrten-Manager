@@ -90,7 +90,7 @@ ACT.printErkl = () => printErklaerung();
 ACT.rateDefault = () => { P().rate1 = null; dirty(); render(); };
 
 // Restbetrag der Abrechnung genau 0 (z. B. Tagesexkursion ohne Puffer) → kein Elternbrief zur Abrechnung nötig
-function restNull(d) { if (!CUR || CUR.trip.d !== d) return false; const r = V('Abrechnung', 'H43'); return isNum(r) && Math.abs(r) < 0.005; }
+function restNull(d) { if (!CUR || !CUR.book || CUR.trip.d !== d) return false; const r = V('Abrechnung', 'H43'); return isNum(r) && Math.abs(r) < 0.005; }
 
 // ---------- Tagesexkursion: unnötige Angaben passend vorbelegen ----------
 function applyTagDefaults(d) {
