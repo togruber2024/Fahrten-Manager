@@ -255,21 +255,63 @@ $('#helpBtn').onclick = () => dialog(`<h2>Hilfe</h2>
 <p class="just"><b>Daten:</b> Alles bleibt lokal auf diesem Gerät (Browser-Speicher). Zum Wechsel auf ein anderes Gerät: Excel speichern und dort öffnen, oder unter „Übersicht“ eine Sicherung (.fahrt) anlegen.</p>
 <p class="just"><b>Reihenfolge:</b> Die Schritte folgen der Checkliste der Datei. Häkchen bei „erledigt“ helfen beim Überblick, sind aber freiwillig.</p>
 <p class="muted small">Version ${(VERSION_FALLBACK / 100).toFixed(2)}</p>`);
-$('#brand').onclick = () => { if (CUR) { saveTrip(); } VIEW = { phase: 'home' }; renderHome(); };
+$('#homeBtn').onclick = $('#brand').onclick = () => { if (CUR) { saveTrip(); } VIEW = { phase: 'home' }; renderHome(); };
+
 $('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
 
+// ---------- Farbgestaltung (Logo antippen) – wie im Classroom-Manager ----------
+const PALETTES={blue:{label:'Blau',accent:'#2f5f9b',dark:'#244c80',bg:'#f6f8fc',pale:'#eaf0fa',tabs:'#e7edf6',line:'#dce3ef',border:'#a8bdd8',ink:'#243247',muted:'#66758a'},green:{label:'Grün',accent:'#146f5b',dark:'#105846',bg:'#f3f6f2',pale:'#e7f1ec',tabs:'#e5ebe6',line:'#dce4df',border:'#9fbdaf',ink:'#24312d',muted:'#697873'},orange:{label:'Orange',accent:'#ad6229',dark:'#8d4d20',bg:'#fcf8f4',pale:'#f8eddf',tabs:'#f2e8dd',line:'#eadfd3',border:'#d4b18d',ink:'#3b3027',muted:'#827365'},lavender:{label:'Lavendel',accent:'#6b66a6',dark:'#514d83',bg:'#f8f7fc',pale:'#eeecfa',tabs:'#e9e6f5',line:'#dfdced',border:'#b5afd6',ink:'#302e43',muted:'#77738e'},grey:{label:'Grau',accent:'#58616d',dark:'#424a55',bg:'#f7f8f9',pale:'#eceff2',tabs:'#e7eaee',line:'#dce0e5',border:'#b1bac5',ink:'#293039',muted:'#69737e'},yellow:{label:'Gelb',accent:'#826411',dark:'#664e0b',bg:'#fcfbf3',pale:'#f8f0cb',tabs:'#f1ebd2',line:'#e7e1c7',border:'#c7b66e',ink:'#373222',muted:'#787055'},purple:{label:'Lila',accent:'#76529a',dark:'#5d3e7e',bg:'#f9f6fc',pale:'#f0e9f8',tabs:'#ece5f2',line:'#e3dbea',border:'#bba5d1',ink:'#332b40',muted:'#796c87'},teal:{label:'Petrol',accent:'#286d78',dark:'#1e545e',bg:'#f3f9fa',pale:'#e3f0f2',tabs:'#e0ecef',line:'#d5e4e7',border:'#94b8bf',ink:'#24383d',muted:'#617d83'},rose:{label:'Rosé',accent:'#9b5270',dark:'#7e3e59',bg:'#fcf6f8',pale:'#f7e7ee',tabs:'#f1e3e9',line:'#ead9e1',border:'#cfa1b5',ink:'#402b34',muted:'#876d78'}};
+const PAL_KEY='fahrten-manager-palette',THEME_KEY='fahrten-manager-theme';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const curPalette=()=>PALETTES[lsGet(PAL_KEY)]?lsGet(PAL_KEY):'blue';
+const curAppearance=()=>{const v=lsGet(THEME_KEY);return v==='light'||v==='dark'?v:'auto'};
+function applyTheme(){const p=PALETTES[curPalette()],st=document.documentElement.style;
+  const ap=curAppearance();if(ap==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=ap;
+  const dark=ap==='dark'||(ap==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  [['--ui',p.accent],['--ui-dark',p.dark],['--ui-border',p.border]].forEach(([k,v])=>st.setProperty(k,v));
+  [['--ui-bg',p.bg],['--ui-pale',p.pale],['--ui-tabs',p.tabs],['--ui-line',p.line],['--ui-ink',p.ink],['--ui-muted',p.muted]].forEach(([k,v])=>dark?st.removeProperty(k):st.setProperty(k,v));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',dark?'#191919':'#ffffff'));}
+applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.documentElement.classList.add('standalone');
+const verLabel=n=>(n/100).toFixed(2);
+{const menu=document.createElement('div');menu.className='theme-menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Farbgestaltung');document.body.append(menu);
+  const btn=$('#appIcon');
+  const close=()=>{menu.hidden=true;removeEventListener('pointerdown',off,true);removeEventListener('keydown',escK,true)},off=e=>{if(!menu.contains(e.target)&&!btn.contains(e.target))close()},escK=e=>{if(e.key==='Escape')close()};
+  function fill(){const ap=curAppearance(),pal=curPalette();
+    menu.innerHTML=`<h4>Farbgestaltung</h4><div class="appearance-row"><span>Erscheinungsbild</span><div class="appearance-seg" role="radiogroup">${[['light','Hell'],['auto','Automatisch'],['dark','Dunkel']].map(([k,l])=>`<button type="button" role="radio" data-appearance="${k}" aria-checked="${k===ap}">${l}</button>`).join('')}</div></div>
+    <div class="theme-choices">${Object.entries(PALETTES).map(([k,p])=>`<button type="button" data-pal="${k}" aria-pressed="${k===pal}"><span class="theme-preview" style="--pa:${p.accent};--pb:${p.bg};--pp:${p.pale};--pt:${p.tabs};--pl:${p.line};--pm:${p.muted}"><span class="tp-head"><span class="tp-logo"></span><span class="tp-title"></span><span class="tp-action"></span></span><span class="tp-content"><span class="tp-tabs"><i></i><i></i><i></i></span><span class="tp-card"></span></span></span>${p.label}</button>`).join('')}</div>
+    <div class="cu-row"><span class="cu-rv"><b>Version ${verLabel(VERSION_FALLBACK)}</b><small class="cu-rs"></small></span><button type="button" class="cu-rb">Nach Updates suchen</button></div>`;
+    menu.querySelectorAll('[data-appearance]').forEach(b=>b.onclick=()=>{lsSet(THEME_KEY,b.dataset.appearance==='auto'?null:b.dataset.appearance);applyTheme();fill()});
+    menu.querySelectorAll('[data-pal]').forEach(b=>b.onclick=()=>{lsSet(PAL_KEY,b.dataset.pal);applyTheme();fill()});
+    const b=menu.querySelector('.cu-rb'),msg=menu.querySelector('.cu-rs');let found=0;
+    b.onclick=async()=>{if(found){b.disabled=true;b.textContent='Wird geladen …';UPD.update();return}b.disabled=true;b.textContent='Suche …';msg.className='cu-rs';msg.textContent='';
+      try{const r=await UPD.remote();if(!r)throw 0;if(r>VERSION_FALLBACK){found=r;msg.textContent='Version '+verLabel(r)+' verfügbar';msg.classList.add('new');b.textContent='Jetzt aktualisieren';b.classList.add('pri')}else{msg.textContent='✓ Aktuell';msg.classList.add('ok');b.textContent='Nach Updates suchen'}}
+      catch(e){msg.textContent='Keine Verbindung';msg.classList.add('err');b.textContent='Nach Updates suchen'}b.disabled=false}}
+  btn.onclick=()=>{if(!menu.hidden){close();return}fill();const r=btn.getBoundingClientRect();menu.hidden=false;menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=(r.bottom+8)+'px';addEventListener('pointerdown',off,true);addEventListener('keydown',escK,true)};}
+
 // ---------- Update-Hinweis (wie im Classroom-Manager) ----------
-(() => {
-  if (location.protocol === 'file:') return;
-  const mine = VERSION_FALLBACK, lbl = n => (n / 100).toFixed(2); let last = 0;
-  async function remote() { const r = await fetch('sw.js?update-check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 0; const m = /VERSION\s*=\s*(\d+)/.exec(await r.text()); return m ? +m[1] : 0; }
-  async function update() { try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch (e) {} setTimeout(() => location.reload(), 800); }
-  async function check() {
-    if (document.visibilityState !== 'visible' || Date.now() - last < 60000) return; last = Date.now();
-    try { const n = await remote(); if (!n || n <= mine || sessionStorage.getItem('fm-later') === String(n) || $('.cu-banner')) return;
-      const bar = document.createElement('div'); bar.className = 'cu-banner'; bar.innerHTML = `<span>Neue <b>Version ${lbl(n)}</b> verfügbar (installiert: ${lbl(mine)}). Deine Daten bleiben erhalten.</span><span class="flex"><button class="cu-now">Jetzt aktualisieren</button><button class="cu-later">Später</button></span>`;
-      bar.querySelector('.cu-now').onclick = () => { saveTrip(); update(); }; bar.querySelector('.cu-later').onclick = () => { sessionStorage.setItem('fm-later', String(n)); bar.remove(); };
-      $('header.top').after(bar); } catch (e) {}
-  }
-  setTimeout(check, 4000); setInterval(check, 30 * 60000); document.addEventListener('visibilitychange', check);
+// Prüft beim Öffnen, beim Zurückkehren ins Fenster und alle 30 Minuten, ob auf dem Server eine neuere Version liegt (VERSION in sw.js).
+// Dann erscheint oben „Neue Version … verfügbar“ mit „Jetzt aktualisieren“ und „Später“. Es wird nie ungefragt neu geladen.
+const UPD=(()=>{
+  const mine=VERSION_FALLBACK;let checking=false,last=0;
+  async function remote(){const r=await fetch('sw.js?update-check='+Date.now(),{cache:'no-store'});if(!r.ok)return 0;const m=/VERSION\s*=\s*(\d+)/.exec(await r.text());return m?+m[1]:0}
+  async function update(){const bar=$('.update-banner');if(bar){bar.querySelector('.cu-now').disabled=true;bar.querySelector('.cu-text').textContent='Neue Version wird geladen …'}
+    try{await saveTrip()}catch(e){}
+    try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.update();const sw=reg.installing||reg.waiting;
+      if(sw)await new Promise(res=>{const t=setTimeout(res,8000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(t);res()},{once:true});sw.addEventListener('statechange',()=>{if(sw.state==='activated'){clearTimeout(t);res()}})})}}catch(e){}
+    location.reload()}
+  const later=n=>{try{return sessionStorage.getItem('fahrten-update-later')===String(n)}catch(e){return false}};
+  function show(n){if(later(n))return;let bar=$('.update-banner');
+    if(!bar){bar=document.createElement('div');bar.className='update-banner';bar.setAttribute('role','status');bar.innerHTML='<span class="cu-text"></span><span class="cu-actions"><button type="button" class="cu-now">Jetzt aktualisieren</button><button type="button" class="cu-later">Später</button></span>';
+      bar.querySelector('.cu-later').onclick=()=>{try{sessionStorage.setItem('fahrten-update-later',bar.dataset.version)}catch(e){}bar.remove()};bar.querySelector('.cu-now').onclick=update;$('header.top').after(bar)}
+    bar.dataset.version=String(n);bar.querySelector('.cu-text').innerHTML=`Neue <b>Version ${verLabel(n)}</b> verfügbar (installiert: Version ${verLabel(mine)}). Deine Daten bleiben erhalten.`}
+  async function check(){if(checking||document.visibilityState!=='visible'||Date.now()-last<60000)return;checking=true;last=Date.now();
+    try{const r=await remote();if(r&&r>mine)show(r);else $('.update-banner')?.remove()}catch(e){}finally{checking=false}}
+  if(location.protocol!=='file:'&&'fetch' in window){
+    // Nach einem Update einmal kurz „Aktualisiert auf Version …“ zeigen
+    setTimeout(()=>{try{const K='fahrten-manager-last-version',seen=+lsGet(K)||0;lsSet(K,String(mine));if(!seen||mine<=seen)return;
+      const t=document.createElement('div');t.className='cu-done';t.setAttribute('role','status');t.innerHTML=`<span>✓ Aktualisiert auf <b>Version ${verLabel(mine)}</b></span><button type="button" class="cu-x" aria-label="Hinweis schließen">✕</button>`;document.body.append(t);
+      const close=()=>{t.classList.add('cu-out');setTimeout(()=>t.remove(),250)};t.querySelector('.cu-x').onclick=close;setTimeout(close,12000)}catch(e){}},1500);
+    setTimeout(check,4000);setInterval(check,30*60000);document.addEventListener('visibilitychange',check);addEventListener('focus',check)}
+  return {remote,update,check};
 })();
