@@ -132,7 +132,7 @@ function render() {
   $('#topTrip').classList.toggle('hide', !CUR);
   $('#exportBtn').classList.toggle('hide', !CUR);
   if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
-  $('#tripTitle').textContent = tripName(CUR.trip);
+  $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
   let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
@@ -144,7 +144,7 @@ function render() {
     const all = VS_.indexOf(st), prev = VS_[all - 1], next = VS_[all + 1];
     let body = ''; try { body = st.render(d); } catch (e) { console.error(e); body = UI.msg('bad', 'Fehler beim Anzeigen: ' + esc(e.message)); }
     h += `<div class="wiz"><div class="card steps">${list.map(s => { const stt = status(s); return `<button data-go="${s.id}" class="${s === st ? 'active' : ''}"><span class="sdot ${stt}">${stt === 'done' ? '✓' : ''}</span><span class="st">${esc(s.title)}${s.sub ? `<small>${esc(typeof s.sub === 'function' ? s.sub(d) : s.sub)}</small>` : ''}</span></button>`; }).join('')}</div>
-      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${st.intro}</p>` : ''}</div></div>
+      <div class="card stepcard"><div class="stephead"><div><div class="muted small">Schritt ${i + 1} von ${list.length}</div><h2>${esc(st.title)}</h2>${st.intro ? `<p class="muted just" style="margin:6px 0 0">${typeof st.intro === 'function' ? st.intro(d) : st.intro}</p>` : ''}</div></div>
       ${body}
       <div class="stepfoot">${prev ? `<button class="btn" data-go="${prev.id}">${ICON.left}Zurück</button>` : '<span></span>'}${next ? `<button class="btn primary" data-go="${next.id}">Weiter${next.phase !== st.phase ? ': ' + ['', 'Planung', 'Anmeldung', 'Fahrt', 'Abrechnung'][next.phase] : ''}${ICON.right}</button>` : `<button class="btn primary" data-act="export">${ICON.down}Excel speichern</button>`}</div></div></div>`;
   }

@@ -182,7 +182,7 @@ const STEPS = [
   } },
 // ===== Phase 2: Anmeldung & Zahlungen =====
 { id: 'det', phase: 2, title: 'Reisedetails', sub: d => isTag(d) ? 'Anbieter, Bus, Eintritte' : 'Anbieter, Unterkunft, Verpflegung',
-  intro: 'Diese Angaben stehen später im 1. und 2. Elternbrief.',
+  intro: d => isTag(d) ? 'Diese Angaben stehen später im Elternbrief.' : 'Diese Angaben stehen später im 1. und 2. Elternbrief.',
   status: d => d.orga && d.befoerderung && (d.verpflegung || isTag(d)) && (d.orga === 'eigene Organisation' || d.anbieter) ? 'done' : '',
   render: d => isTag(d) ? UI.q('Wie ist die Exkursion organisiert?', '', UI.seg('orga', L.orga)) +
     (d.orga && d.orga !== 'eigene Organisation' ? UI.q('Reiseunternehmen', 'Steht so im Elternbrief: „Wir haben … Angebote miteinander verglichen und uns für das Reiseunternehmen … entschieden“.', `<div class="row">${UI.f('Anzahl Angebote (als Wort)', UI.sel('angebote', ['zwei', 'drei', 'vier', 'fünf', 'sechs', ['ein', 'nur ein Angebot']], { empty: '–' }))}${UI.f('gewähltes Reiseunternehmen', UI.text('anbieter', { cls: 'w-l' }))}</div>`) : '') +
