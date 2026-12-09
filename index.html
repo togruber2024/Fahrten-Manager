@@ -700,7 +700,8 @@ const MODEL = (() => {
       if (!x) { ['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'O', 'Q', 'S', 'T'].forEach(c => put(TV, c + r, '')); return; }
       put(TV, 'C' + r, s(x.name)); put(TV, 'D' + r, s(x.vorname)); put(TV, 'E' + r, s(x.geschlecht)); put(TV, 'F' + r, s(x.klasse)); put(TV, 'G' + r, D(x.geb));
       put(TV, 'J' + r, x.but ? 'ja' : ''); put(TV, 'K' + r, n(x.e1)); put(TV, 'L' + r, n(x.e2)); put(TV, 'M' + r, n(x.e3)); put(TV, 'O' + r, s(x.teilnahme));
-      put(TV, 'Q' + r, x.rueck === 'voll' ? { f: 'P' + r } : ''); put(TV, 'S' + r, x.rueck === 'teil' ? n(x.teilSpende) : ''); put(TV, 'T' + r, x.rueck === 'spende' ? { f: 'P' + r } : '');
+      const rk = (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') ? '' : x.rueck;
+      put(TV, 'Q' + r, rk === 'voll' ? { f: 'P' + r } : ''); put(TV, 'S' + r, rk === 'teil' ? n(x.teilSpende) : ''); put(TV, 'T' + r, rk === 'spende' ? { f: 'P' + r } : '');
     });
     // Abrechnung
     const AB = 'Abrechnung', ak = abrKopf(d);
@@ -716,10 +717,10 @@ const MODEL = (() => {
     const SA = 'Schlussabwicklung', sch = d.schueler;
     put(SA, 'F16', n(d.mittel != null ? d.mittel : d.kontostand));
     put(SA, 'C17', n(d.lkVollRueck));
-    put(SA, 'D17', sch.some(x => x.rueck) ? sch.filter(x => x.rueck === 'voll').length - (+d.lkVollRueck || 0) : '');
-    const teil = sch.filter(x => x.rueck === 'teil');
+    put(SA, 'D17', sch.some(x => x.rueck) ? sch.filter(x => x.rueck === 'voll' && x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length - (+d.lkVollRueck || 0) : '');
+    const ok = x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'; const teil = sch.filter(x => x.rueck === 'teil' && ok(x));
     put(SA, 'D18', teil.length || ''); put(SA, 'F19', teil.length ? teil.reduce((a, x) => a + (+x.teilSpende || 0), 0) : '');
-    put(SA, 'D20', sch.filter(x => x.rueck === 'spende').length || '');
+    put(SA, 'D20', sch.filter(x => x.rueck === 'spende' && ok(x)).length || '');
     put(SA, 'P25', D(d.zahlungszielLk));
     RANGE(0, 9).forEach(i => { const p = ap[i], r = 27 + i, has = p && p.rlsb != null && p.rlsb !== '';
       put(SA, 'B' + r, has ? anredeName(p) : ''); put(SA, 'D' + r, has ? { f: '$F$10' } : ''); put(SA, 'E' + r, has ? n(p.rlsb) : ''); });
@@ -862,7 +863,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 1; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 2; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1478,7 +1479,8 @@ const STEPS = [
     let h = `<div class="flex" style="margin-bottom:10px"><button class="btn sm" data-act="setRueckAll" data-mode="but">BuT-Kinder: Rückzahlung</button><button class="btn sm" data-act="setRueckAll" data-mode="rest">Alle ohne Antwort: Spende</button><span class="muted small">Möglich: Rückzahlung oder ${esc(opt)} (${eur(r)} pro Person)</span></div>`;
     h += `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Entscheidung</th><th class="num">Teil-Spende</th><th class="num">Betrag</th></tr></thead><tbody>${d.schueler.map((x, i) => { if (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') return '';
       const allow = [['voll', 'Rückzahlung']].concat(opt.includes('Voll') || opt.includes('Sozialfonds') ? [['spende', 'Spende']] : []).concat(opt.includes('Teil') ? [['teil', 'Teil-Spende']] : []);
-      return `<tr><td>${esc(x.name)}, ${esc(x.vorname)}${x.but ? ' <span class="badge">BuT</span>' : ''}</td><td>${UI.seg(`schueler.${i}.rueck`, allow)}</td><td class="num">${x.rueck === 'teil' ? UI.num(`schueler.${i}.teilSpende`) : ''}</td><td class="num">${UI.live('TN-Verw', 'P' + (19 + i), 'eur')}</td></tr>`; }).join('')}</tbody></table></div>`;
+      const nok = VS('TN-Verw', 'N' + (19 + i)) !== 'ok';
+      return `<tr><td>${esc(x.name)}, ${esc(x.vorname)}${x.but ? ' <span class="badge">BuT</span>' : ''}${nok ? ' <span class="badge warn">Zahlung unvollständig – kein Betrag</span>' : ''}</td><td>${UI.seg(`schueler.${i}.rueck`, allow)}</td><td class="num">${x.rueck === 'teil' ? UI.num(`schueler.${i}.teilSpende`) : ''}</td><td class="num">${UI.live('TN-Verw', 'P' + (19 + i), 'eur')}</td></tr>`; }).join('')}</tbody></table></div>`;
     h += `<h3>Schlussabwicklung</h3><div class="tbl-wrap"><table><tbody>
       <tr><td>Volle Rückzahlungen</td><td class="num">${fmtLive(V('Schlussabwicklung', 'D17'), 'int')} SuS</td><td class="num">${UI.live('Schlussabwicklung', 'F17', 'eur')}</td></tr>
       <tr><td>Teil-Rückzahlungen</td><td class="num">${fmtLive(V('Schlussabwicklung', 'D18'), 'int')} SuS</td><td class="num">${UI.live('Schlussabwicklung', 'F18', 'eur')}</td></tr>

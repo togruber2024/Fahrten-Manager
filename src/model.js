@@ -96,7 +96,8 @@ const MODEL = (() => {
       if (!x) { ['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'O', 'Q', 'S', 'T'].forEach(c => put(TV, c + r, '')); return; }
       put(TV, 'C' + r, s(x.name)); put(TV, 'D' + r, s(x.vorname)); put(TV, 'E' + r, s(x.geschlecht)); put(TV, 'F' + r, s(x.klasse)); put(TV, 'G' + r, D(x.geb));
       put(TV, 'J' + r, x.but ? 'ja' : ''); put(TV, 'K' + r, n(x.e1)); put(TV, 'L' + r, n(x.e2)); put(TV, 'M' + r, n(x.e3)); put(TV, 'O' + r, s(x.teilnahme));
-      put(TV, 'Q' + r, x.rueck === 'voll' ? { f: 'P' + r } : ''); put(TV, 'S' + r, x.rueck === 'teil' ? n(x.teilSpende) : ''); put(TV, 'T' + r, x.rueck === 'spende' ? { f: 'P' + r } : '');
+      const rk = (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') ? '' : x.rueck;
+      put(TV, 'Q' + r, rk === 'voll' ? { f: 'P' + r } : ''); put(TV, 'S' + r, rk === 'teil' ? n(x.teilSpende) : ''); put(TV, 'T' + r, rk === 'spende' ? { f: 'P' + r } : '');
     });
     // Abrechnung
     const AB = 'Abrechnung', ak = abrKopf(d);
@@ -112,10 +113,10 @@ const MODEL = (() => {
     const SA = 'Schlussabwicklung', sch = d.schueler;
     put(SA, 'F16', n(d.mittel != null ? d.mittel : d.kontostand));
     put(SA, 'C17', n(d.lkVollRueck));
-    put(SA, 'D17', sch.some(x => x.rueck) ? sch.filter(x => x.rueck === 'voll').length - (+d.lkVollRueck || 0) : '');
-    const teil = sch.filter(x => x.rueck === 'teil');
+    put(SA, 'D17', sch.some(x => x.rueck) ? sch.filter(x => x.rueck === 'voll' && x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung').length - (+d.lkVollRueck || 0) : '');
+    const ok = x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'; const teil = sch.filter(x => x.rueck === 'teil' && ok(x));
     put(SA, 'D18', teil.length || ''); put(SA, 'F19', teil.length ? teil.reduce((a, x) => a + (+x.teilSpende || 0), 0) : '');
-    put(SA, 'D20', sch.filter(x => x.rueck === 'spende').length || '');
+    put(SA, 'D20', sch.filter(x => x.rueck === 'spende' && ok(x)).length || '');
     put(SA, 'P25', D(d.zahlungszielLk));
     RANGE(0, 9).forEach(i => { const p = ap[i], r = 27 + i, has = p && p.rlsb != null && p.rlsb !== '';
       put(SA, 'B' + r, has ? anredeName(p) : ''); put(SA, 'D' + r, has ? { f: '$F$10' } : ''); put(SA, 'E' + r, has ? n(p.rlsb) : ''); });
