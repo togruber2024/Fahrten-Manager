@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Backup als HTML-Datei', 'Das Backup ist jetzt eine HTML-Datei wie im Classroom-Manager: Doppelklick zeigt im Browser alle Fahrten mit Beiträgen, Eingängen und Teilnehmerlisten; die Vorschau im Finder zeigt eine kurze Übersicht. Zum Wiederherstellen „Backup → Öffnen …“.', 'Backup oben rechts', '0.10'],
       ['Backup aller Fahrten', 'Neuer Knopf „Backup“ oben rechts: „Jetzt sichern“ speichert alle Fahrten in eine Datei, „Öffnen …“ lädt sie auf einem anderen Gerät wieder. Ein oranger Punkt erinnert, wenn das letzte Backup älter als eine Woche ist.', 'Backup oben rechts', '0.09'],
       ['iPhone-Ansicht', 'Auf dem iPhone stehen die Phasen als Leiste unten – wie im Classroom-Manager.', 'iPhone', '0.09'],
       ['Briefe nach Inhalt benannt', 'Bei Tagesexkursionen heißen die Schritte „Elternbrief Anmeldung“ und „Elternbrief Abrechnung“. Bleibt bei der Abrechnung nichts übrig, entfallen Brief und Rückmeldungen.', 'Tagesexkursion', '0.09'],
@@ -57,7 +58,7 @@ const HELP = (() => {
     { id: 'daten', title: 'Daten & Geräte', items: [
       ['Wo liegen die Daten?', 'Nur auf diesem Gerät im Browser. Nichts wird ins Internet geschickt.'],
       ['Mehrere Fahrten', 'Jede geöffnete Datei wird eine eigene Fahrt unter „Meine Fahrten“ – mit eigener Excel-Datei und eigenem Fortschritt.'],
-      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine Datei. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
+      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine HTML-Datei – im Browser geöffnet zeigt sie eine lesbare Übersicht. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
       ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
       ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },

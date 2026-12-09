@@ -191,6 +191,7 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 async function openFile(f) {
   try {
     const buf = await f.arrayBuffer();
+    if (/\.(html?)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x3c) { const m = new TextDecoder().decode(buf).match(/<script id="fmbk" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('Diese HTML-Datei enthält kein Fahrten-Manager-Backup.'); return restoreAll(JSON.parse(m[1])); }
     if (/\.(fahrt|json)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) { const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app === 'Fahrten-Manager' && j.trips) return restoreAll(j); return restoreBackup(buf); }
     const book = await XL.load(buf);
     if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
