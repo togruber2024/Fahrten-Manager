@@ -82,6 +82,11 @@ ACT.delStudent = el => { P().schueler.splice(+el.dataset.i, 1); dirty(); render(
 ACT.sortStudents = () => { P().schueler.sort((a, b) => (a.klasse || '').localeCompare(b.klasse || '', 'de') || a.name.localeCompare(b.name, 'de') || a.vorname.localeCompare(b.vorname, 'de')); dirty(); render(); };
 ACT.setG = el => { const x = P().schueler[+el.dataset.i]; x.geschlecht = x.geschlecht === el.dataset.v ? '' : el.dataset.v; dirty(); render(); };
 ACT.payQuick = el => { const d = P(), x = d.schueler[+el.dataset.i], k = el.dataset.k; x[k] = +el.dataset.v; dirty(); render(); };
+function anzListe(d) {
+  if (!d.schueler.length) return `<div class="flex" style="margin-top:10px"><button class="btn" data-act="pasteListCount">${ICON.up}Aus Schülerliste übernehmen …</button></div>`;
+  const l = d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'), m = l.filter(x => x.geschlecht === 'männlich').length, w = l.length - m, gleich = (d.susM || 0) === m && (d.susW || 0) === w;
+  return `<div style="margin-top:10px">` + UI.msg(gleich ? 'ok' : 'warn', `In der Teilnehmerliste stehen schon ${l.length} Schüler/innen (${m} m, ${w} w/d).` + (gleich ? ' Die Anzahl oben stimmt damit überein.' : ` <button class="btn sm" data-act="takeCounts">Anzahl übernehmen</button>`) + ` <button class="btn sm" data-act="pasteListCount">Weitere Klasse einlesen …</button> <span class="small">Wer sich später nicht anmeldet, einfach in der Teilnehmerliste löschen.</span>`) + `</div>`;
+}
 ACT.takeCounts = () => { const d = P(), l = d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'); d.susM = l.filter(x => x.geschlecht === 'männlich').length; d.susW = l.filter(x => x.geschlecht === 'weiblich').length + l.filter(x => x.geschlecht === 'divers').length; dirty(); render(); toast('Anzahl im Kostenplan aktualisiert'); };
 ACT.copyPlan = () => { const d = P(); d.abrEinnahmen = JSON.parse(JSON.stringify(d.einnahmen)); d.abrAusgaben = JSON.parse(JSON.stringify(d.ausgaben)); dirty(); render(); toast('Werte aus dem Kostenplan übernommen'); };
 ACT.setRueckAll = el => { const d = P(); d.schueler.forEach(x => { if (x.teilnahme === 'Storno' || x.teilnahme === 'Erstattung') return; if (el.dataset.mode === 'but' && x.but) x.rueck = 'voll'; if (el.dataset.mode === 'rest' && !x.rueck) x.rueck = x.but ? 'voll' : 'spende'; }); dirty(); render(); };
@@ -139,9 +144,9 @@ const STEPS = [
     return h + UI.excel([['Angaben', 'B40']]);
   } },
 { id: 'anz', phase: 1, title: 'Teilnehmerzahl', sub: 'geplante Anzahl',
-  intro: 'Die Kosten pro Person hängen von der Anzahl ab. Vor der Anmeldung reicht eine gute Schätzung – später lässt sie sich aus der Teilnehmerliste übernehmen.',
+  intro: 'Die Kosten pro Person hängen von der Anzahl ab. Entweder eine Schätzung eintragen oder gleich die Klassenlisten einlesen – dann sind die Namen für die Teilnehmerliste schon da.',
   status: d => has(d.susM) || has(d.susW) ? 'done' : '',
-  render: d => UI.q('Wie viele Schülerinnen und Schüler fahren voraussichtlich mit?', '', `<div class="row">${UI.f('männlich', UI.num('susM'))}${UI.f('weiblich', UI.num('susW'))}</div>`) +
+  render: d => UI.q('Wie viele Schülerinnen und Schüler fahren voraussichtlich mit?', d.schueler.length ? '' : 'Tipp: Die Klassenlisten der Schule (PDF) einlesen – dann stehen die Zahlen hier und alle Namen schon in der Teilnehmerliste.', `<div class="row">${UI.f('männlich', UI.num('susM'))}${UI.f('weiblich', UI.num('susW'))}</div>` + anzListe(d)) +
     UI.q('Begleitung', 'Ergibt sich aus dem Schritt „Begleitung“.', `<div class="muted">${MODEL.alleLk(d).length} Person(en): ${MODEL.alleLk(d).filter(p => MODEL.gender(p) === 'männlich').length} männlich, ${MODEL.alleLk(d).filter(p => MODEL.gender(p) === 'weiblich').length} weiblich</div>`) +
     UI.msg('info', `Teilnehmende insgesamt: <b>${UI.live('Kostenplan', 'H9', 'int')}</b>`) },
 { id: 'kos', phase: 1, title: 'Kosten', sub: 'Ausgaben & Zuschüsse',

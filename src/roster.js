@@ -56,7 +56,8 @@ const ROSTER = (() => {
   const split = full => { const i = full.indexOf(','); return i < 0 ? { name: full.trim(), vorname: '' } : { name: full.slice(0, i).trim(), vorname: full.slice(i + 1).trim() }; };
 
   // ---------- Dialog ----------
-  function open() {
+  function open(opts) {
+    opts = opts || {};
     let classes = null, sel = new Set(), textMode = false;
     dialog(`<h2>Schülerliste importieren</h2>
       <p class="muted small just">Am einfachsten mit den Klassen- oder Kurslisten der Schule als PDF – wie im Classroom-Manager. Bei einer Exkursion mit mehreren Klassen einfach alle betroffenen Klassen ankreuzen. Alles bleibt auf diesem Gerät.</p>
@@ -98,8 +99,11 @@ const ROSTER = (() => {
     ok.onclick = () => { const d = P(), have = new Set(d.schueler.map(x => (x.name + '|' + x.vorname).toLowerCase())); let n = 0, dup = 0;
       for (const x of people()) { const k = (x.name + '|' + x.vorname).toLowerCase(); if (have.has(k)) { dup++; continue; } have.add(k); n++;
         d.schueler.push({ id: MODEL.uid(), name: x.name, vorname: x.vorname, klasse: x.klasse || '', geschlecht: x.geschlecht || '', geb: '', but: false, e1: null, e2: null, e3: null, teilnahme: 'ja', rueck: '', teilSpende: null, stornoRRV: null, stornoKosten: null }); }
-      $('#dlg').close(); dirty(); render(); toast(`${n} Schüler/innen übernommen${dup ? ` (${dup} waren schon in der Liste)` : ''}`); };
+      let cnt = '';
+      if (opts.counts || (d.susM == null && d.susW == null) || ((d.susM || 0) + (d.susW || 0) === 0)) { const l = d.schueler.filter(x => x.teilnahme !== 'Storno' && x.teilnahme !== 'Erstattung'); d.susM = l.filter(x => x.geschlecht === 'männlich').length; d.susW = l.length - d.susM; cnt = ` · Anzahl: ${d.susM} m, ${d.susW} w`; }
+      $('#dlg').close(); dirty(); render(); toast(`${n} Schüler/innen übernommen${dup ? ` (${dup} waren schon in der Liste)` : ''}${cnt}`); };
   }
   return { open, readPdf };
 })();
 ACT.pasteList = () => ROSTER.open();
+ACT.pasteListCount = () => ROSTER.open({ counts: true });
