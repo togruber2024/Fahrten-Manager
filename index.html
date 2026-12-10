@@ -37,7 +37,8 @@ html.standalone .top-inner{padding-top:10px;padding-bottom:14px}
 .app-version{font-weight:400;color:var(--ink-3);font-size:.8em;letter-spacing:-.01em}
 .brand-text p{margin:4px 0 0;font-size:.84rem;color:var(--ink-2);white-space:nowrap}
 .top-trip{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
-.top-trip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.top-trip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650;min-width:0}
+.top-trip:not(.hide)+.spacer{display:none}
 .spacer{flex:1}
 .hi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:10px;background:var(--surface);cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink)}
@@ -978,7 +979,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 18; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 19; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1121,7 +1122,7 @@ function render() {
   document.documentElement.classList.toggle('in-trip', !!CUR && VIEW.phase !== 'home');
   $('#exportBtn').classList.toggle('hide', !CUR);
   if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
-  $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
+  $('#tripTitle').title = tripName(CUR.trip); $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
   let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');
@@ -1792,6 +1793,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
       ['Farbmenü wie in den anderen Apps', 'Das Menü hinter dem App-Symbol sieht jetzt aus wie im Finanz-Manager und Classroom-Manager: größere Vorschaubilder, Version und „Nach Updates suchen“ dezent unten – der Knopf bleibt immer rechts.', 'App-Symbol oben links', '0.18'],
       ['App weitergeben', 'In der Hilfe im Seitenmenü „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.16'],
       ['Schülerliste schon bei der Teilnehmerzahl', 'Im Schritt „Teilnehmerzahl“ lassen sich die Klassenlisten direkt einlesen: Die Anzahl nach Geschlecht wird eingetragen, und alle Namen stehen schon in der Teilnehmerliste. Wer sich später nicht anmeldet, dort löschen und „Anzahl in den Kostenplan übernehmen“ tippen.', 'Planung · Teilnehmerzahl', '0.14'],

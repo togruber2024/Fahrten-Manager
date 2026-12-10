@@ -142,7 +142,7 @@ function render() {
   document.documentElement.classList.toggle('in-trip', !!CUR && VIEW.phase !== 'home');
   $('#exportBtn').classList.toggle('hide', !CUR);
   if (!CUR || VIEW.phase === 'home') { renderHome(); return; }
-  $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
+  $('#tripTitle').title = tripName(CUR.trip); $('#tripTitle').innerHTML = esc(tripName(CUR.trip)) + (isTag(CUR.trip.d) ? ' <span class="badge ok" style="vertical-align:2px">Tagesexkursion</span>' : '');
   const d = CUR.trip.d;
   const phases = [['cockpit', 'Übersicht'], [1, 'Planung'], [2, 'Anmeldung & Zahlungen'], [3, 'Während der Fahrt'], [4, 'Abrechnung']];
   let h = `<nav class="phases">${phases.map(([k, l]) => { const list = VSTEPS(d).filter(s => s.phase === k); const done = list.length && list.every(s => status(s) === 'done');

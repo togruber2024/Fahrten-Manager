@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
       ['Farbmenü wie in den anderen Apps', 'Das Menü hinter dem App-Symbol sieht jetzt aus wie im Finanz-Manager und Classroom-Manager: größere Vorschaubilder, Version und „Nach Updates suchen“ dezent unten – der Knopf bleibt immer rechts.', 'App-Symbol oben links', '0.18'],
       ['App weitergeben', 'In der Hilfe im Seitenmenü „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.16'],
       ['Schülerliste schon bei der Teilnehmerzahl', 'Im Schritt „Teilnehmerzahl“ lassen sich die Klassenlisten direkt einlesen: Die Anzahl nach Geschlecht wird eingetragen, und alle Namen stehen schon in der Teilnehmerliste. Wer sich später nicht anmeldet, dort löschen und „Anzahl in den Kostenplan übernehmen“ tippen.', 'Planung · Teilnehmerzahl', '0.14'],

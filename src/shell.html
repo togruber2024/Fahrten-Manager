@@ -37,7 +37,8 @@ html.standalone .top-inner{padding-top:10px;padding-bottom:14px}
 .app-version{font-weight:400;color:var(--ink-3);font-size:.8em;letter-spacing:-.01em}
 .brand-text p{margin:4px 0 0;font-size:.84rem;color:var(--ink-2);white-space:nowrap}
 .top-trip{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
-.top-trip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.top-trip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650;min-width:0}
+.top-trip:not(.hide)+.spacer{display:none}
 .spacer{flex:1}
 .hi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:10px;background:var(--surface);cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink)}
