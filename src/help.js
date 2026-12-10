@@ -3,7 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
-      ['App weitergeben', 'Im Hilfe-Fenster oben „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.15'],
+      ['App weitergeben', 'In der Hilfe im Seitenmenü „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.16'],
       ['Schülerliste schon bei der Teilnehmerzahl', 'Im Schritt „Teilnehmerzahl“ lassen sich die Klassenlisten direkt einlesen: Die Anzahl nach Geschlecht wird eingetragen, und alle Namen stehen schon in der Teilnehmerliste. Wer sich später nicht anmeldet, dort löschen und „Anzahl in den Kostenplan übernehmen“ tippen.', 'Planung · Teilnehmerzahl', '0.14'],
       ['Backup-Datei zeigt alles', 'Im Browser geöffnet zeigt die HTML-Backup-Datei jetzt je Fahrt Kennzahlen, Fortschritt, Eckdaten, Organisation, Begleitung, Kosten, die Teilnehmerliste mit Zahlungsstatus (mit Suche und Klassenfilter) und den Elternbrief.', 'Backup-Datei im Browser', '0.13'],
       ['Fahrt umbenennen', 'Stift neben dem Fahrtnamen in der Übersicht: eigener Name für die App; „Automatisch“ bildet ihn wieder aus Art, Ziel und Jahr.', 'Übersicht · Fahrt', '0.12'],
@@ -98,7 +98,7 @@ const HELP = (() => {
       <section><h4>Eine Fahrt gemeinsam bearbeiten?</h4><p>Die Daten liegen auf jedem Gerät getrennt. Um eine Fahrt zu übergeben, die gespeicherte Excel-Datei weitergeben – die andere Person öffnet sie im Fahrten-Manager und macht dort weiter.</p></section>`;
   }
   const dlg = document.createElement('dialog'); dlg.className = 'fm-help'; dlg.setAttribute('aria-label', 'Hilfe');
-  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-share" title="App an Kolleginnen und Kollegen weitergeben">⇪ Weitergeben</button><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
+  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
   document.body.append(dlg);
   const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
   const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
@@ -126,7 +126,6 @@ const HELP = (() => {
   nav.onclick = e => { const b = e.target.closest('[data-ch]'); if (!b) return; search.value = ''; renderChapter(b.dataset.ch); };
   search.oninput = () => { const q = search.value.trim(); q ? renderSearch(q) : renderChapter(active); };
   dlg.querySelector('.help-x').onclick = () => dlg.close();
-  dlg.querySelector('.help-share').onclick = () => { search.value = ''; renderChapter('teilen'); };
   content.addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (!b) return; ({ sys: shareApp, mail: mailApp, copy: copyApp })[b.dataset.share](); });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
