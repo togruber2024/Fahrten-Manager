@@ -193,9 +193,11 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .fm-help{width:min(860px,calc(100vw - 24px));height:min(640px,calc(100dvh - 32px));padding:0;border:1px solid var(--border);border-radius:18px;color:var(--ink);background:var(--surface);box-shadow:0 18px 60px #1c2b4630;overflow:hidden}
 .fm-help[open]{display:flex;flex-direction:column}.fm-help::backdrop{background:#1c2b4638}
 .help-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--grid)}
-.help-head h2{margin:0;font-size:1.25rem;flex:none}.help-version{font-size:.75rem;font-weight:500;color:var(--ink-3);margin-left:6px}
+.help-head h2{margin:0;font-size:1.25rem;flex:none}.help-version{white-space:nowrap;font-size:.75rem;font-weight:500;color:var(--ink-3);margin-left:6px}
 .help-search{flex:1;min-width:0;height:36px!important;padding:0 12px;border:1px solid var(--ctl);border-radius:9px;font:inherit;font-size:.95rem;background:var(--surface)}
 .help-x{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--ctl);background:var(--surface);color:var(--ink-2);cursor:pointer;font-size:14px}
+.help-share{flex:none;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--ctl);background:var(--surface);color:var(--ui);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;white-space:nowrap}.help-share:hover{background:var(--surface-2)}
+.help-sharebox{border:1px solid var(--grid);border-radius:12px;padding:14px;margin:6px 0 18px;background:var(--surface-2)}.help-url{font-family:ui-monospace,Menlo,monospace;font-size:.9rem;word-break:break-all;color:var(--ink)}
 .help-x:hover{color:var(--ink);background:var(--surface-2)}
 .help-body{display:flex;flex:1;min-height:0}
 .help-nav{flex:none;width:210px;padding:12px;border-right:1px solid var(--grid);background:var(--surface-2);overflow:auto;display:flex;flex-direction:column;gap:4px}
@@ -213,7 +215,7 @@ button.help-nav-new{color:#7a5216!important;background:#fff3e2!important;border:
 .help-where{display:inline-block;margin-top:8px;font-size:.78rem;color:var(--ui-t);background:var(--ui-pale);border-radius:6px;padding:2px 8px}
 .help-new{font-size:.7rem;font-weight:700;color:#7a5216;background:#fff3e2;border:1px solid #efcf9c;border-radius:6px;padding:0 6px;vertical-align:2px}
 .cu-done .cu-news{height:36px;padding:0 12px;border:1px solid #9fd3b4;border-radius:9px;background:#fff;color:#1f7a45;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
-@media(max-width:640px){.help-body{flex-direction:column}.help-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--grid);padding:8px}.help-nav button{white-space:nowrap}.help-head{flex-wrap:wrap}.help-search{order:3;flex-basis:100%}.help-content{padding:14px 16px 20px}}
+@media(max-width:640px){.help-body{flex-direction:column}.help-nav{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--grid);padding:8px}.help-nav button{white-space:nowrap}.help-head{flex-wrap:wrap}.help-search{order:3;flex-basis:100%}.help-head h2{flex:1}.help-content{padding:14px 16px 20px}}
 /* Listenimport */
 .rl-list{max-height:44vh;overflow:auto;padding-right:4px}.rl-list .check{margin:6px 0}
 /* Backup-Menü */
@@ -952,7 +954,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 14; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 15; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1766,6 +1768,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['App weitergeben', 'Im Hilfe-Fenster oben „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.15'],
       ['Schülerliste schon bei der Teilnehmerzahl', 'Im Schritt „Teilnehmerzahl“ lassen sich die Klassenlisten direkt einlesen: Die Anzahl nach Geschlecht wird eingetragen, und alle Namen stehen schon in der Teilnehmerliste. Wer sich später nicht anmeldet, dort löschen und „Anzahl in den Kostenplan übernehmen“ tippen.', 'Planung · Teilnehmerzahl', '0.14'],
       ['Backup-Datei zeigt alles', 'Im Browser geöffnet zeigt die HTML-Backup-Datei jetzt je Fahrt Kennzahlen, Fortschritt, Eckdaten, Organisation, Begleitung, Kosten, die Teilnehmerliste mit Zahlungsstatus (mit Suche und Klassenfilter) und den Elternbrief.', 'Backup-Datei im Browser', '0.13'],
       ['Fahrt umbenennen', 'Stift neben dem Fahrtnamen in der Übersicht: eigener Name für die App; „Automatisch“ bildet ihn wieder aus Art, Ziel und Jahr.', 'Übersicht · Fahrt', '0.12'],
@@ -1840,9 +1843,27 @@ const HELP = (() => {
       ['Vorschlag übernehmen', 'Beim Teilnahmebeitrag schlägt die App einen Betrag mit Puffer vor.', 'Planung → Teilnahmebeitrag'],
       ['Fahrt löschen', 'Entfernt die Fahrt nur aus der App; die Excel-Datei im Fahrtenordner bleibt.', 'Meine Fahrten → Papierkorb'],
       ['Über den Fahrten-Manager', 'Erfunden von Torsten Gruber – für Kolleginnen und Kollegen, die das Schulfahrtentool einfacher ausfüllen möchten. Alle Daten bleiben auf dem Gerät.', '']] },
+    { id: 'teilen', title: 'Weitergeben', share: true, items: [
+      ['App weitergeben', 'Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken. Es wird nur der Link verschickt – keine Fahrten, keine Namen.']] },
   ];
+  const APP_URL = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://togruber2024.github.io/Fahrten-Manager/';
+  const SHARE_TITLE = 'Fahrten-Manager', SHARE_TEXT = 'Der Fahrten-Manager hilft beim Ausfüllen des Schulfahrtentools (Kostenplan, Elternbriefe, Teilnehmerliste, Abrechnung) und speichert am Ende die fertige Excel-Datei. Läuft im Browser, alle Daten bleiben auf dem eigenen Gerät.';
+  const MAIL_BODY = 'Hallo,\n\nfür die Planung von Klassenfahrten und Exkursionen gibt es den Fahrten-Manager:\n' + APP_URL + '\n\n' + SHARE_TEXT + '\n\nAuf iPhone/iPad: Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“, dann funktioniert er wie eine App.\n\nViele Grüße';
+  async function shareApp() {
+    if (navigator.share) { try { await navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: APP_URL }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    mailApp();
+  }
+  function mailApp() { location.href = 'mailto:?subject=' + encodeURIComponent('Fahrten-Manager – Schulfahrten einfacher planen') + '&body=' + encodeURIComponent(MAIL_BODY); }
+  async function copyApp() { try { await navigator.clipboard.writeText(APP_URL); toast('Link kopiert'); } catch (e) { prompt('Link zum Kopieren:', APP_URL); } }
+  function shareHtml() {
+    return `<h3>App weitergeben</h3><p class="help-cards-sub">Schick Kolleginnen und Kollegen den Link zum Fahrten-Manager. Verschickt wird nur der Link – keine Fahrten, keine Schülernamen.</p>
+      <div class="help-sharebox"><div class="help-url">${esc(APP_URL)}</div>
+      <div class="flex" style="margin-top:12px">${navigator.share ? '<button type="button" class="btn primary" data-share="sys">Teilen … (AirDrop, Nachrichten)</button>' : ''}<button type="button" class="btn${navigator.share ? '' : ' primary'}" data-share="mail">Per Mail schicken</button><button type="button" class="btn" data-share="copy">Link kopieren</button></div></div>
+      <section><h4>Was die Kollegin oder der Kollege dann tut</h4><p>Link öffnen – fertig. Auf iPhone oder iPad in Safari „Teilen → Zum Home-Bildschirm“ wählen, dann startet der Fahrten-Manager wie eine App und funktioniert auch offline. Am Mac geht „Zum Dock hinzufügen“ (Safari) bzw. „Installieren“ (Chrome).</p></section>
+      <section><h4>Eine Fahrt gemeinsam bearbeiten?</h4><p>Die Daten liegen auf jedem Gerät getrennt. Um eine Fahrt zu übergeben, die gespeicherte Excel-Datei weitergeben – die andere Person öffnet sie im Fahrten-Manager und macht dort weiter.</p></section>`;
+  }
   const dlg = document.createElement('dialog'); dlg.className = 'fm-help'; dlg.setAttribute('aria-label', 'Hilfe');
-  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
+  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-share" title="App an Kolleginnen und Kollegen weitergeben">⇪ Weitergeben</button><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
   document.body.append(dlg);
   const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
   const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
@@ -1854,6 +1875,7 @@ const HELP = (() => {
   function renderChapter(id) {
     active = id; const ch = C.find(c => c.id === id) || C[1];
     if (ch.news && unseen()) lsSet(SEEN, String(newest()));
+    if (ch.share) { content.innerHTML = shareHtml(); content.scrollTop = 0; renderNav(); return; }
     content.innerHTML = ch.cards ? `<h3>${esc(ch.title)}</h3><p class="help-cards-sub">${ch.news ? 'Die neuesten Funktionen – die neueste steht oben.' : 'Kleine Helfer, die man leicht übersieht – mit dem Weg dorthin.'}</p><div class="help-cards">` +
       ch.items.slice(0, ch.news ? 10 : undefined).map(([h, t, w, n]) => `<div class="help-card"><h4>${n && ch.news ? `<span class="help-new">v${esc(n)}</span> ` : ''}${esc(h)}</h4><p>${esc(t)}</p>${w ? `<span class="help-where">${esc(w)}</span>` : ''}</div>`).join('') + '</div>'
       : `<h3>${esc(ch.title)}</h3>` + ch.items.map(([h, t]) => `<section><h4>${esc(h)}</h4><p>${esc(t)}</p></section>`).join('');
@@ -1869,6 +1891,8 @@ const HELP = (() => {
   nav.onclick = e => { const b = e.target.closest('[data-ch]'); if (!b) return; search.value = ''; renderChapter(b.dataset.ch); };
   search.oninput = () => { const q = search.value.trim(); q ? renderSearch(q) : renderChapter(active); };
   dlg.querySelector('.help-x').onclick = () => dlg.close();
+  dlg.querySelector('.help-share').onclick = () => { search.value = ''; renderChapter('teilen'); };
+  content.addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (!b) return; ({ sys: shareApp, mail: mailApp, copy: copyApp })[b.dataset.share](); });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
   function open(chapter) {

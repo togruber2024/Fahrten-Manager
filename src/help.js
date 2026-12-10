@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['App weitergeben', 'Im Hilfe-Fenster oben „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.15'],
       ['Schülerliste schon bei der Teilnehmerzahl', 'Im Schritt „Teilnehmerzahl“ lassen sich die Klassenlisten direkt einlesen: Die Anzahl nach Geschlecht wird eingetragen, und alle Namen stehen schon in der Teilnehmerliste. Wer sich später nicht anmeldet, dort löschen und „Anzahl in den Kostenplan übernehmen“ tippen.', 'Planung · Teilnehmerzahl', '0.14'],
       ['Backup-Datei zeigt alles', 'Im Browser geöffnet zeigt die HTML-Backup-Datei jetzt je Fahrt Kennzahlen, Fortschritt, Eckdaten, Organisation, Begleitung, Kosten, die Teilnehmerliste mit Zahlungsstatus (mit Suche und Klassenfilter) und den Elternbrief.', 'Backup-Datei im Browser', '0.13'],
       ['Fahrt umbenennen', 'Stift neben dem Fahrtnamen in der Übersicht: eigener Name für die App; „Automatisch“ bildet ihn wieder aus Art, Ziel und Jahr.', 'Übersicht · Fahrt', '0.12'],
@@ -77,9 +78,27 @@ const HELP = (() => {
       ['Vorschlag übernehmen', 'Beim Teilnahmebeitrag schlägt die App einen Betrag mit Puffer vor.', 'Planung → Teilnahmebeitrag'],
       ['Fahrt löschen', 'Entfernt die Fahrt nur aus der App; die Excel-Datei im Fahrtenordner bleibt.', 'Meine Fahrten → Papierkorb'],
       ['Über den Fahrten-Manager', 'Erfunden von Torsten Gruber – für Kolleginnen und Kollegen, die das Schulfahrtentool einfacher ausfüllen möchten. Alle Daten bleiben auf dem Gerät.', '']] },
+    { id: 'teilen', title: 'Weitergeben', share: true, items: [
+      ['App weitergeben', 'Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken. Es wird nur der Link verschickt – keine Fahrten, keine Namen.']] },
   ];
+  const APP_URL = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://togruber2024.github.io/Fahrten-Manager/';
+  const SHARE_TITLE = 'Fahrten-Manager', SHARE_TEXT = 'Der Fahrten-Manager hilft beim Ausfüllen des Schulfahrtentools (Kostenplan, Elternbriefe, Teilnehmerliste, Abrechnung) und speichert am Ende die fertige Excel-Datei. Läuft im Browser, alle Daten bleiben auf dem eigenen Gerät.';
+  const MAIL_BODY = 'Hallo,\n\nfür die Planung von Klassenfahrten und Exkursionen gibt es den Fahrten-Manager:\n' + APP_URL + '\n\n' + SHARE_TEXT + '\n\nAuf iPhone/iPad: Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“, dann funktioniert er wie eine App.\n\nViele Grüße';
+  async function shareApp() {
+    if (navigator.share) { try { await navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: APP_URL }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    mailApp();
+  }
+  function mailApp() { location.href = 'mailto:?subject=' + encodeURIComponent('Fahrten-Manager – Schulfahrten einfacher planen') + '&body=' + encodeURIComponent(MAIL_BODY); }
+  async function copyApp() { try { await navigator.clipboard.writeText(APP_URL); toast('Link kopiert'); } catch (e) { prompt('Link zum Kopieren:', APP_URL); } }
+  function shareHtml() {
+    return `<h3>App weitergeben</h3><p class="help-cards-sub">Schick Kolleginnen und Kollegen den Link zum Fahrten-Manager. Verschickt wird nur der Link – keine Fahrten, keine Schülernamen.</p>
+      <div class="help-sharebox"><div class="help-url">${esc(APP_URL)}</div>
+      <div class="flex" style="margin-top:12px">${navigator.share ? '<button type="button" class="btn primary" data-share="sys">Teilen … (AirDrop, Nachrichten)</button>' : ''}<button type="button" class="btn${navigator.share ? '' : ' primary'}" data-share="mail">Per Mail schicken</button><button type="button" class="btn" data-share="copy">Link kopieren</button></div></div>
+      <section><h4>Was die Kollegin oder der Kollege dann tut</h4><p>Link öffnen – fertig. Auf iPhone oder iPad in Safari „Teilen → Zum Home-Bildschirm“ wählen, dann startet der Fahrten-Manager wie eine App und funktioniert auch offline. Am Mac geht „Zum Dock hinzufügen“ (Safari) bzw. „Installieren“ (Chrome).</p></section>
+      <section><h4>Eine Fahrt gemeinsam bearbeiten?</h4><p>Die Daten liegen auf jedem Gerät getrennt. Um eine Fahrt zu übergeben, die gespeicherte Excel-Datei weitergeben – die andere Person öffnet sie im Fahrten-Manager und macht dort weiter.</p></section>`;
+  }
   const dlg = document.createElement('dialog'); dlg.className = 'fm-help'; dlg.setAttribute('aria-label', 'Hilfe');
-  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
+  dlg.innerHTML = '<div class="help-head"><h2>Hilfe <small class="help-version"></small></h2><input type="search" class="help-search" placeholder="Suchen …" aria-label="Hilfe durchsuchen" autocomplete="off"><button type="button" class="help-share" title="App an Kolleginnen und Kollegen weitergeben">⇪ Weitergeben</button><button type="button" class="help-x" aria-label="Schließen">✕</button></div><div class="help-body"><nav class="help-nav" aria-label="Kapitel"></nav><div class="help-content" tabindex="-1"></div></div>';
   document.body.append(dlg);
   const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
   const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
@@ -91,6 +110,7 @@ const HELP = (() => {
   function renderChapter(id) {
     active = id; const ch = C.find(c => c.id === id) || C[1];
     if (ch.news && unseen()) lsSet(SEEN, String(newest()));
+    if (ch.share) { content.innerHTML = shareHtml(); content.scrollTop = 0; renderNav(); return; }
     content.innerHTML = ch.cards ? `<h3>${esc(ch.title)}</h3><p class="help-cards-sub">${ch.news ? 'Die neuesten Funktionen – die neueste steht oben.' : 'Kleine Helfer, die man leicht übersieht – mit dem Weg dorthin.'}</p><div class="help-cards">` +
       ch.items.slice(0, ch.news ? 10 : undefined).map(([h, t, w, n]) => `<div class="help-card"><h4>${n && ch.news ? `<span class="help-new">v${esc(n)}</span> ` : ''}${esc(h)}</h4><p>${esc(t)}</p>${w ? `<span class="help-where">${esc(w)}</span>` : ''}</div>`).join('') + '</div>'
       : `<h3>${esc(ch.title)}</h3>` + ch.items.map(([h, t]) => `<section><h4>${esc(h)}</h4><p>${esc(t)}</p></section>`).join('');
@@ -106,6 +126,8 @@ const HELP = (() => {
   nav.onclick = e => { const b = e.target.closest('[data-ch]'); if (!b) return; search.value = ''; renderChapter(b.dataset.ch); };
   search.oninput = () => { const q = search.value.trim(); q ? renderSearch(q) : renderChapter(active); };
   dlg.querySelector('.help-x').onclick = () => dlg.close();
+  dlg.querySelector('.help-share').onclick = () => { search.value = ''; renderChapter('teilen'); };
+  content.addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (!b) return; ({ sys: shareApp, mail: mailApp, copy: copyApp })[b.dataset.share](); });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
   function open(chapter) {
