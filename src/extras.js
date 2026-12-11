@@ -7,7 +7,7 @@ async function backupAll() {
   const trips = await DB.all('trips'), out = [];
   for (const t of trips) { const f = await DB.get('files', t.id); out.push({ trip: t, file: f ? b64of(f) : null, view: f ? await tripView(t, f) : null }); }
   const vorlage = await DB.get('files', 'vorlage');
-  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: { palette: lsGet(PAL_KEY), theme: lsGet(THEME_KEY) } };
+  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: STORE.settings() };
   const now = new Date(), pad = x => String(x).padStart(2, '0'), stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}`;
   download(backupHtml(data), `Fahrten-Manager-${stamp}.html`, 'text/html');
   lsSet(BACKUP_KEY, String(Date.now())); backupState(); toast(`Backup gespeichert (${out.length} ${out.length === 1 ? 'Fahrt' : 'Fahrten'})`);
@@ -124,6 +124,8 @@ async function restoreAll(j) {
   $('#rsOk').onclick = async () => {
     for (const x of j.trips) { if (x.file) await DB.put('files', x.trip.id, bufOf(x.file)); await DB.put('trips', x.trip.id, x.trip); }
     if (j.vorlage && !(await DB.get('files', 'vorlage'))) await DB.put('files', 'vorlage', bufOf(j.vorlage));
+    if (STORE.restoreSettings(j.settings)) applyTheme();
+    STORE.persist();
     $('#dlg').close(); CUR = null; VIEW = { phase: 'home' }; renderHome(); toast('Backup wiederhergestellt');
   };
 }

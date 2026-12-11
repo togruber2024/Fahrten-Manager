@@ -979,7 +979,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 19; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 20; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1195,6 +1195,7 @@ async function openFile(f) {
   } catch (e) { console.error(e); dialog(`<h2>Datei nicht lesbar</h2><p>${esc(e.message)}</p>`); }
 }
 async function openTrip(id) {
+  STORE.persist();
   const trip = await DB.get('trips', id), buf = await DB.get('files', id);
   if (!trip || !buf) { toast('Fahrt nicht gefunden'); return; }
   const book = await XL.load(buf);
@@ -1247,7 +1248,36 @@ $('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
 // ---------- Farbgestaltung (Logo antippen) – wie im Classroom-Manager ----------
 const PALETTES={blue:{label:'Blau',accent:'#2f5f9b',dark:'#244c80',bg:'#f6f8fc',pale:'#eaf0fa',tabs:'#e7edf6',line:'#dce3ef',border:'#a8bdd8',ink:'#243247',muted:'#66758a'},green:{label:'Grün',accent:'#146f5b',dark:'#105846',bg:'#f3f6f2',pale:'#e7f1ec',tabs:'#e5ebe6',line:'#dce4df',border:'#9fbdaf',ink:'#24312d',muted:'#697873'},orange:{label:'Orange',accent:'#ad6229',dark:'#8d4d20',bg:'#fcf8f4',pale:'#f8eddf',tabs:'#f2e8dd',line:'#eadfd3',border:'#d4b18d',ink:'#3b3027',muted:'#827365'},lavender:{label:'Lavendel',accent:'#6b66a6',dark:'#514d83',bg:'#f8f7fc',pale:'#eeecfa',tabs:'#e9e6f5',line:'#dfdced',border:'#b5afd6',ink:'#302e43',muted:'#77738e'},grey:{label:'Grau',accent:'#58616d',dark:'#424a55',bg:'#f7f8f9',pale:'#eceff2',tabs:'#e7eaee',line:'#dce0e5',border:'#b1bac5',ink:'#293039',muted:'#69737e'},yellow:{label:'Gelb',accent:'#826411',dark:'#664e0b',bg:'#fcfbf3',pale:'#f8f0cb',tabs:'#f1ebd2',line:'#e7e1c7',border:'#c7b66e',ink:'#373222',muted:'#787055'},purple:{label:'Lila',accent:'#76529a',dark:'#5d3e7e',bg:'#f9f6fc',pale:'#f0e9f8',tabs:'#ece5f2',line:'#e3dbea',border:'#bba5d1',ink:'#332b40',muted:'#796c87'},teal:{label:'Petrol',accent:'#286d78',dark:'#1e545e',bg:'#f3f9fa',pale:'#e3f0f2',tabs:'#e0ecef',line:'#d5e4e7',border:'#94b8bf',ink:'#24383d',muted:'#617d83'},rose:{label:'Rosé',accent:'#9b5270',dark:'#7e3e59',bg:'#fcf6f8',pale:'#f7e7ee',tabs:'#f1e3e9',line:'#ead9e1',border:'#cfa1b5',ink:'#402b34',muted:'#876d78'}};
 const PAL_KEY='fahrten-manager-palette',THEME_KEY='fahrten-manager-theme';
-const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// Speicher-Regel: Die Daten liegen in der eigenen IndexedDB „fahrten-manager“. Im localStorage stehen höchstens
+// winzige Einstellungen, und zwar nur unter eigenen Schlüsseln mit Präfix „fahrten-manager-“. Schlüssel anderer Apps
+// derselben Adresse (classroom-, notenrechner-, sitzplan…, finanz-manager- …) werden nie gelesen, geschrieben oder gelöscht.
+const OWN_PREFIX='fahrten-manager-',OWN=k=>typeof k==='string'&&k.startsWith(OWN_PREFIX);
+const lsGet=k=>{if(!OWN(k))return null;try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{if(!OWN(k))return;try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// Einstellungen, die ein Backup mitnimmt (nur diese, nur eigene)
+const SETTINGS_KEYS=['fahrten-manager-palette','fahrten-manager-theme'];
+const STORE=(()=>{
+  // Einmalige Umstellung alter eigener Schlüssel (frühere Versionen nutzten „fahrten-…“ ohne „-manager“):
+  // kopieren → nachlesen und vergleichen → erst dann den alten Eintrag löschen.
+  const LEGACY={'fahrten-help-seen':'fahrten-manager-help-seen','fahrten-help-news-seen':'fahrten-manager-help-news-seen'};
+  function move(st,a,b,rep){let v;try{v=st.getItem(a)}catch(e){return}if(v==null)return;
+    try{const had=st.getItem(b);if(had==null)st.setItem(b,v);const now=st.getItem(b);
+      // geprüft: neuer Eintrag ist da (gleicher Wert oder schon vorher von einer neueren Version gesetzt) → alten löschen
+      if(now!=null&&(now===v||had!=null)){st.removeItem(a);rep.moved++}else rep.kept++}catch(e){rep.kept++}}
+  function migrate(){const rep={moved:0,kept:0};
+    for(const[a,b]of Object.entries(LEGACY))try{move(localStorage,a,b,rep)}catch(e){}
+    try{move(sessionStorage,'fahrten-update-later','fahrten-manager-update-later',rep)}catch(e){}
+    return rep}
+  // Dauerhaften Speicher anfragen, damit der Browser die Fahrten nicht bei Platzmangel von selbst löscht.
+  async function persist(){try{if(!navigator.storage||!navigator.storage.persist)return null;if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}catch(e){return null}}
+  async function info(){try{const[p,e]=await Promise.all([navigator.storage&&navigator.storage.persisted?navigator.storage.persisted():null,navigator.storage&&navigator.storage.estimate?navigator.storage.estimate():null]);return{persisted:p,usage:e&&e.usage}}catch(e){return{}}}
+  function settings(){const o={};for(const k of SETTINGS_KEYS){const v=lsGet(k);if(v!=null)o[k]=v}return o}
+  function restoreSettings(o){if(!o||typeof o!=='object')return 0;
+    // ältere Backups: {palette, theme}
+    const m=Object.assign({},o.palette!=null?{'fahrten-manager-palette':o.palette}:{},o.theme!=null?{'fahrten-manager-theme':o.theme}:{},o);let n=0;
+    for(const k of SETTINGS_KEYS)if(typeof m[k]==='string'&&m[k].length<40&&lsGet(k)==null){lsSet(k,m[k]);n++}return n}
+  return{migrate,persist,info,settings,restoreSettings}
+})();
+STORE.migrate();
 const curPalette=()=>PALETTES[lsGet(PAL_KEY)]?lsGet(PAL_KEY):'blue';
 const curAppearance=()=>{const v=lsGet(THEME_KEY);return v==='light'||v==='dark'?v:'auto'};
 function applyTheme(){const p=PALETTES[curPalette()],st=document.documentElement.style;
@@ -1285,10 +1315,10 @@ const UPD=(()=>{
     try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.update();const sw=reg.installing||reg.waiting;
       if(sw)await new Promise(res=>{const t=setTimeout(res,8000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(t);res()},{once:true});sw.addEventListener('statechange',()=>{if(sw.state==='activated'){clearTimeout(t);res()}})})}}catch(e){}
     location.reload()}
-  const later=n=>{try{return sessionStorage.getItem('fahrten-update-later')===String(n)}catch(e){return false}};
+  const later=n=>{try{return sessionStorage.getItem('fahrten-manager-update-later')===String(n)}catch(e){return false}};
   function show(n){if(later(n))return;let bar=$('.update-banner');
     if(!bar){bar=document.createElement('div');bar.className='update-banner';bar.setAttribute('role','status');bar.innerHTML='<span class="cu-text"></span><span class="cu-actions"><button type="button" class="cu-now">Jetzt aktualisieren</button><button type="button" class="cu-later">Später</button></span>';
-      bar.querySelector('.cu-later').onclick=()=>{try{sessionStorage.setItem('fahrten-update-later',bar.dataset.version)}catch(e){}bar.remove()};bar.querySelector('.cu-now').onclick=update;$('header.top').after(bar)}
+      bar.querySelector('.cu-later').onclick=()=>{try{sessionStorage.setItem('fahrten-manager-update-later',bar.dataset.version)}catch(e){}bar.remove()};bar.querySelector('.cu-now').onclick=update;$('header.top').after(bar)}
     bar.dataset.version=String(n);bar.querySelector('.cu-text').innerHTML=`Neue <b>Version ${verLabel(n)}</b> verfügbar (installiert: Version ${verLabel(mine)}). Deine Daten bleiben erhalten.`}
   async function check(){if(checking||document.visibilityState!=='visible'||Date.now()-last<60000)return;checking=true;last=Date.now();
     try{const r=await remote();if(r&&r>mine)show(r);else $('.update-banner')?.remove()}catch(e){}finally{checking=false}}
@@ -1793,6 +1823,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Eigener Speicherbereich', 'Der Fahrten-Manager hält alle Daten in seiner eigenen Datenbank und liest oder ändert nie Daten der anderen Apps unter derselben Adresse – auch Backup und Wiederherstellen fassen nur eigene Daten an. Außerdem bittet er den Browser, die Daten dauerhaft aufzubewahren.', 'Hilfe · Daten & Geräte', '0.20'],
       ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
       ['Farbmenü wie in den anderen Apps', 'Das Menü hinter dem App-Symbol sieht jetzt aus wie im Finanz-Manager und Classroom-Manager: größere Vorschaubilder, Version und „Nach Updates suchen“ dezent unten – der Knopf bleibt immer rechts.', 'App-Symbol oben links', '0.18'],
       ['App weitergeben', 'In der Hilfe im Seitenmenü „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.16'],
@@ -1858,6 +1889,8 @@ const HELP = (() => {
       ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine HTML-Datei – im Browser geöffnet zeigt sie eine lesbare Übersicht. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
       ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
       ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
+      ['Eigener Speicherbereich', 'Alle Web-Apps unter togruber2024.github.io teilen sich eine Adresse. Der Fahrten-Manager speichert trotzdem nur in seiner eigenen Datenbank „fahrten-manager“ und fasst die Daten anderer Apps (Classroom-Manager, Finanz-Manager …) nie an – auch nicht beim Backup oder Wiederherstellen.'],
+      ['Dauerhaft speichern', 'Die App bittet den Browser, die Daten dauerhaft aufzubewahren, damit sie bei knappem Speicher nicht automatisch gelöscht werden. Am sichersten ist die App auf dem Home-Bildschirm bzw. im Dock.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
     { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
@@ -1894,7 +1927,7 @@ const HELP = (() => {
   document.body.append(dlg);
   const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
   const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
-  const SEEN = 'fahrten-help-news-seen';
+  const SEEN = 'fahrten-manager-help-news-seen';
   const newest = () => Math.max(0, ...C[0].items.map(it => vnum(it[3])));
   const unseen = () => newest() > (+lsGet(SEEN) || 0);
   let active = 'start';
@@ -1923,7 +1956,7 @@ const HELP = (() => {
   dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
   function open(chapter) {
     dlg.querySelector('.help-version').textContent = 'Version ' + verLabel(VERSION_FALLBACK); search.value = '';
-    let first = !lsGet('fahrten-help-seen'); lsSet('fahrten-help-seen', '1');
+    let first = !lsGet('fahrten-manager-help-seen'); lsSet('fahrten-manager-help-seen', '1');
     const ph = VIEW && VIEW.phase;
     renderChapter(typeof chapter === 'string' ? chapter : first ? 'start' : ph === 1 ? 'planung' : ph === 2 ? 'anmeldung' : ph === 4 ? 'abrechnung' : 'start');
     dlg.showModal(); content.focus();
@@ -1943,7 +1976,7 @@ async function backupAll() {
   const trips = await DB.all('trips'), out = [];
   for (const t of trips) { const f = await DB.get('files', t.id); out.push({ trip: t, file: f ? b64of(f) : null, view: f ? await tripView(t, f) : null }); }
   const vorlage = await DB.get('files', 'vorlage');
-  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: { palette: lsGet(PAL_KEY), theme: lsGet(THEME_KEY) } };
+  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: STORE.settings() };
   const now = new Date(), pad = x => String(x).padStart(2, '0'), stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}`;
   download(backupHtml(data), `Fahrten-Manager-${stamp}.html`, 'text/html');
   lsSet(BACKUP_KEY, String(Date.now())); backupState(); toast(`Backup gespeichert (${out.length} ${out.length === 1 ? 'Fahrt' : 'Fahrten'})`);
@@ -2060,6 +2093,8 @@ async function restoreAll(j) {
   $('#rsOk').onclick = async () => {
     for (const x of j.trips) { if (x.file) await DB.put('files', x.trip.id, bufOf(x.file)); await DB.put('trips', x.trip.id, x.trip); }
     if (j.vorlage && !(await DB.get('files', 'vorlage'))) await DB.put('files', 'vorlage', bufOf(j.vorlage));
+    if (STORE.restoreSettings(j.settings)) applyTheme();
+    STORE.persist();
     $('#dlg').close(); CUR = null; VIEW = { phase: 'home' }; renderHome(); toast('Backup wiederhergestellt');
   };
 }
@@ -2092,17 +2127,15 @@ const PH_ICONS = {
 };
 
 // ---------- Geschlecht aus dem Vornamen vorschlagen (Liste aus dem Classroom-Manager) ----------
-// Nur Vorschlag für Kurslisten ohne (m/w). Gelernte Vornamen des Classroom-Managers (gleiche Adresse, gleicher Browser) werden mitbenutzt.
+// Nur Vorschlag für Kurslisten ohne (m/w). Nutzt nur die eingebaute Namensliste – Daten anderer Apps werden nicht gelesen.
 const GENDER = (() => {
   const W = new Set("aaliyah abby ada adela adele adelina adriana agata agathe agnes aileen aimee aisha aiyana alana alba aleksandra alena alessia alexa alexandra alexia alia alice alicia alina aline alisa alissa aliya aliyah allegra alma almila alva alyssa amalia amanda amelia amelie amelie-sophie amelina amina amira amy ana anastasia anastasiya andrea anela angela angelika angelina anika anissa anita anja anjali ann anna anna-lena annabell annabella annabelle annalena anne annelie annemarie annette anni annika annkathrin antje antonella antonia anya april arabella aria ariana arina arya asena asli asya aurelia ava ayla aylin ayse aysel aysun azra barbara beatrice beatrix belinda bella bente berit berivan bettina betty bianca birgit birte blanka brigitte britta bruna büsra camila camilla canan cara carina carla carlotta carmen carolin caroline cassandra catharina catherine cecilia celina celine chantal charleen charlotte chiara chloe christa christiane christin christina cindy clara clarissa claudia cora corinna cornelia dalia dana daniela daria darja dayana defne delia denise derya diana dilan dilara dilay dora doreen dorothea dorothee dunja ebru ece eda edda edith ela elaine elena elfriede eliana eliane elif elin elina elisa elisabeth elise eliza ella elle ellen ellie elly elodie eloise elsa else elvira ema emelie emely emilia emilie emily emina emine emma emmely emmi emmy enya erika esma esmeralda esra estelle ester esther eva evelin evelyn ewa fabienne fatima fatma felicia felicitas feline fenja filippa fine finja fiona franca franziska frauke frida frieda friederike gabriela gabriele gina giulia gloria greta gretchen grete gudrun gül gülsüm hafsa hailey hana hanna hannah hannelore hatice havin hayat hedda heidi helen helena helene helin henriette henrike hermine hilal hira ida ilayda ilka ilona imke ina ines inga ingrid inka irem irene irina iris irmgard isabel isabell isabella isabelle isra ivana jacqueline jamila jana janina janne jasmin jasmina jella jennifer jenny jessica jette jillian joana johanna jolie jolien jolina jorinde josefine josephine judith jula jule julia juliana julie juliette jutta kamila karin karina karla karolina kassandra katarina katharina kathrin katja katrin keira kerstin kiara kim-lea kira klara klaudia klementine kristin lana lanah lara larissa laura laureen lavinia layla lea leah leefke leentje leila lena lene leni leni-marie leona leonie leticia leyla lia liana liane lieke lilia lilian liliana lilli lillian lilly lily lina linda line linn linnea lisa lisann liv liz lotta lotte lou louisa louise luana lucia lucie lucy luisa luise lydia madita madleen madlen magdalena maike maila mailin maja malak malea malia malin malina manja manuela mara mareike maren maresa margarete margot maria mariam marie marie-sophie marieke mariella marike marina marion marit marla marleen marlen marlena marlene marta martha martina mary maryam mathilda mathilde matilda maya medina meike melanie melek melina melis melisa melissa merle merve mia michaela mila milena mina mira miray miriam mona monika muriel nadia nadine nadja naomi natalia natalie nathalie nayla nehir nela nele nelly nesrin nicole nike nina nisa noemi nora norah odette olga olivia ottilie paula paulina pauline petra philippa phoebe pia rabia rahel ramona rebecca rebekka regina renate ricarda rieke rita romy ronja rosa rosalie rosemarie ruth sabine sabrina safiya sahra salma salome samira sandra sara sarah saskia selin selina selma serap serena sevgi sibel sienna silke simone sina smilla sofia sofie sonja sophia sophie stefanie stella stephanie susanne svenja svetlana sylvia tabea talia tamara tamila tania tanja tatjana teresa thea theresa therese tilda tina tomke tomma tuana ulrike ursula valentina valeria valerie vanessa vera verena veronika victoria viktoria vivian viviane wenke wiebke wilma xenia yara yasemin yasmin yeliz ylvi ylvie yvonne zehra zeynep zoe zoey zofia zoé".split(' '));
   const M = new Set("aaron abdul abdullah adam adem adrian ahmad ahmed ahmet aiden alan albert alessandro alessio alexander alfred ali alim amin amir anas andre andreas andrej andrzej angelo anton antonio aras arda ari arian arik armin arne arthur artur arvid aurel axel ayaz aziz bastian ben benedikt benjamin benno bent berat bernd bernhard bjarne björn boris bruno burak calvin can carl carlo carlos carsten cedric christian christoph christopher claas clemens colin conrad constantin cornelius curt damian daniel danny dario darius david davide dean dennis devin diego dieter dimitri dirk dominic dominik dustin eddie edgar eduard edward efe egon eliah elias elijah emil emilio emir emre enes enno enrico eric erik ernst erwin eymen fabian fabio falk faruk felix ferdinand fiete filip finley finn finnlay florian flynn francesco frank franz frederick frederik friedrich fritz fynn gabriel georg george gerhard gerrit giovanni gregor gustav günter hamza hannes hans harald harry hasan hauke heiko heinrich heinz helmut hendrik henning henri henrik henry herbert hermann hinnerk hugo hüseyin ian ibrahim igor ilias ilja ivan jacob jakob jamal james jan janek janik jannes jannik jannis jarne jaron jason jasper jayden jelte jens jeremias jeremy jesper joachim joel johan johann johannes john jon jona jonah jonas jonathan jonte joop joost joris jose josef joseph joshua julian julius jun justin justus jürgen kaan karim karl karsten kasimir keanu keno kerem kevin kian kilian klaas klaus konrad konstantin kristian krzysztof kurt lars lasse laurenz laurin leander lenn lennard lennart lennert lennox lenny leo leon leonard leonardo leonhard leopold levi levin liam linus lio lion lorenz lorenzo louis luan lucas ludwig luis luka lukas luke lutz magnus maik malo malte manfred manuel marc marcel marco marcus mario marius mark markus martin marvin mathis mats matteo matthias mattis max maxim maximilian mehmet mehrdad merlin michael michel miguel mikail mike milan milo mirko mohamed mohammad mohammed moritz muhammed murat mustafa nathan neo nick niclas nico nicolas niels niklas nikolai nikolas nils noah noel norbert ocke ole oliver omar onno oscar oskar otto pascal patrick paul paulo peer pepe per peter philip philipp pierre piet quentin rafael ralf ramon ramy raphael rasmus reinhard rene richard rico robert roland roman ron ronny rudolf ryan rüdiger sachar sami samir samuel sandro sebastian sem semih sergej serkan severin simon stefan steffen stephan sven tade tamme tammo teo theo thies thilo thomas thorben thore thorge thorsten till tilo tim timo tjark tjorben tobias tom tommy torben torsten tristan ufuk ugur ulrich umut uwe valentin viktor vincent vinzent volker walter werner wiktor wilhelm willi william wolfgang wout xaver yannick yannik yasin yigit yunus yusuf zacharias zeki".split(' '));
   const A = new Set("alex bo charlie chris deniz eden eike emery gabi jamie jean jessie jo jules kai kaya kim luca maxi mika mischa nikita nikola noa nour robin sam sascha sky taylor toni vanja yuri".split(' '));
   const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const look = n => { for (const c of [n, plain(n)]) { if (A.has(c)) return '?'; if (W.has(c)) return 'w'; if (M.has(c)) return 'm'; } return null; };
-  const KEY = 'notenrechner-vornamen-gelernt-v1';
-  const learned = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   const first = v => String(v || '').trim().split(/\s+/)[0].toLowerCase();
-  function guess(vorname) { const f = first(vorname); if (!f) return ''; const L = learned(); const one = n => { for (const c of [n, plain(n)]) if (L[c] && L[c].g) return L[c].g; return look(n); };
+  function guess(vorname) { const f = first(vorname); if (!f) return ''; const one = look;
     let g = one(f); if (!g && f.includes('-')) g = one(f.split('-')[0]); return g === 'm' ? 'männlich' : g === 'w' ? 'weiblich' : ''; }
   return { guess };
 })();

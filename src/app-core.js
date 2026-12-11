@@ -215,6 +215,7 @@ async function openFile(f) {
   } catch (e) { console.error(e); dialog(`<h2>Datei nicht lesbar</h2><p>${esc(e.message)}</p>`); }
 }
 async function openTrip(id) {
+  STORE.persist();
   const trip = await DB.get('trips', id), buf = await DB.get('files', id);
   if (!trip || !buf) { toast('Fahrt nicht gefunden'); return; }
   const book = await XL.load(buf);
@@ -267,7 +268,36 @@ $('#appVer').textContent = (VERSION_FALLBACK / 100).toFixed(2);
 // ---------- Farbgestaltung (Logo antippen) – wie im Classroom-Manager ----------
 const PALETTES={blue:{label:'Blau',accent:'#2f5f9b',dark:'#244c80',bg:'#f6f8fc',pale:'#eaf0fa',tabs:'#e7edf6',line:'#dce3ef',border:'#a8bdd8',ink:'#243247',muted:'#66758a'},green:{label:'Grün',accent:'#146f5b',dark:'#105846',bg:'#f3f6f2',pale:'#e7f1ec',tabs:'#e5ebe6',line:'#dce4df',border:'#9fbdaf',ink:'#24312d',muted:'#697873'},orange:{label:'Orange',accent:'#ad6229',dark:'#8d4d20',bg:'#fcf8f4',pale:'#f8eddf',tabs:'#f2e8dd',line:'#eadfd3',border:'#d4b18d',ink:'#3b3027',muted:'#827365'},lavender:{label:'Lavendel',accent:'#6b66a6',dark:'#514d83',bg:'#f8f7fc',pale:'#eeecfa',tabs:'#e9e6f5',line:'#dfdced',border:'#b5afd6',ink:'#302e43',muted:'#77738e'},grey:{label:'Grau',accent:'#58616d',dark:'#424a55',bg:'#f7f8f9',pale:'#eceff2',tabs:'#e7eaee',line:'#dce0e5',border:'#b1bac5',ink:'#293039',muted:'#69737e'},yellow:{label:'Gelb',accent:'#826411',dark:'#664e0b',bg:'#fcfbf3',pale:'#f8f0cb',tabs:'#f1ebd2',line:'#e7e1c7',border:'#c7b66e',ink:'#373222',muted:'#787055'},purple:{label:'Lila',accent:'#76529a',dark:'#5d3e7e',bg:'#f9f6fc',pale:'#f0e9f8',tabs:'#ece5f2',line:'#e3dbea',border:'#bba5d1',ink:'#332b40',muted:'#796c87'},teal:{label:'Petrol',accent:'#286d78',dark:'#1e545e',bg:'#f3f9fa',pale:'#e3f0f2',tabs:'#e0ecef',line:'#d5e4e7',border:'#94b8bf',ink:'#24383d',muted:'#617d83'},rose:{label:'Rosé',accent:'#9b5270',dark:'#7e3e59',bg:'#fcf6f8',pale:'#f7e7ee',tabs:'#f1e3e9',line:'#ead9e1',border:'#cfa1b5',ink:'#402b34',muted:'#876d78'}};
 const PAL_KEY='fahrten-manager-palette',THEME_KEY='fahrten-manager-theme';
-const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// Speicher-Regel: Die Daten liegen in der eigenen IndexedDB „fahrten-manager“. Im localStorage stehen höchstens
+// winzige Einstellungen, und zwar nur unter eigenen Schlüsseln mit Präfix „fahrten-manager-“. Schlüssel anderer Apps
+// derselben Adresse (classroom-, notenrechner-, sitzplan…, finanz-manager- …) werden nie gelesen, geschrieben oder gelöscht.
+const OWN_PREFIX='fahrten-manager-',OWN=k=>typeof k==='string'&&k.startsWith(OWN_PREFIX);
+const lsGet=k=>{if(!OWN(k))return null;try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{if(!OWN(k))return;try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// Einstellungen, die ein Backup mitnimmt (nur diese, nur eigene)
+const SETTINGS_KEYS=['fahrten-manager-palette','fahrten-manager-theme'];
+const STORE=(()=>{
+  // Einmalige Umstellung alter eigener Schlüssel (frühere Versionen nutzten „fahrten-…“ ohne „-manager“):
+  // kopieren → nachlesen und vergleichen → erst dann den alten Eintrag löschen.
+  const LEGACY={'fahrten-help-seen':'fahrten-manager-help-seen','fahrten-help-news-seen':'fahrten-manager-help-news-seen'};
+  function move(st,a,b,rep){let v;try{v=st.getItem(a)}catch(e){return}if(v==null)return;
+    try{const had=st.getItem(b);if(had==null)st.setItem(b,v);const now=st.getItem(b);
+      // geprüft: neuer Eintrag ist da (gleicher Wert oder schon vorher von einer neueren Version gesetzt) → alten löschen
+      if(now!=null&&(now===v||had!=null)){st.removeItem(a);rep.moved++}else rep.kept++}catch(e){rep.kept++}}
+  function migrate(){const rep={moved:0,kept:0};
+    for(const[a,b]of Object.entries(LEGACY))try{move(localStorage,a,b,rep)}catch(e){}
+    try{move(sessionStorage,'fahrten-update-later','fahrten-manager-update-later',rep)}catch(e){}
+    return rep}
+  // Dauerhaften Speicher anfragen, damit der Browser die Fahrten nicht bei Platzmangel von selbst löscht.
+  async function persist(){try{if(!navigator.storage||!navigator.storage.persist)return null;if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}catch(e){return null}}
+  async function info(){try{const[p,e]=await Promise.all([navigator.storage&&navigator.storage.persisted?navigator.storage.persisted():null,navigator.storage&&navigator.storage.estimate?navigator.storage.estimate():null]);return{persisted:p,usage:e&&e.usage}}catch(e){return{}}}
+  function settings(){const o={};for(const k of SETTINGS_KEYS){const v=lsGet(k);if(v!=null)o[k]=v}return o}
+  function restoreSettings(o){if(!o||typeof o!=='object')return 0;
+    // ältere Backups: {palette, theme}
+    const m=Object.assign({},o.palette!=null?{'fahrten-manager-palette':o.palette}:{},o.theme!=null?{'fahrten-manager-theme':o.theme}:{},o);let n=0;
+    for(const k of SETTINGS_KEYS)if(typeof m[k]==='string'&&m[k].length<40&&lsGet(k)==null){lsSet(k,m[k]);n++}return n}
+  return{migrate,persist,info,settings,restoreSettings}
+})();
+STORE.migrate();
 const curPalette=()=>PALETTES[lsGet(PAL_KEY)]?lsGet(PAL_KEY):'blue';
 const curAppearance=()=>{const v=lsGet(THEME_KEY);return v==='light'||v==='dark'?v:'auto'};
 function applyTheme(){const p=PALETTES[curPalette()],st=document.documentElement.style;
@@ -305,10 +335,10 @@ const UPD=(()=>{
     try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.update();const sw=reg.installing||reg.waiting;
       if(sw)await new Promise(res=>{const t=setTimeout(res,8000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(t);res()},{once:true});sw.addEventListener('statechange',()=>{if(sw.state==='activated'){clearTimeout(t);res()}})})}}catch(e){}
     location.reload()}
-  const later=n=>{try{return sessionStorage.getItem('fahrten-update-later')===String(n)}catch(e){return false}};
+  const later=n=>{try{return sessionStorage.getItem('fahrten-manager-update-later')===String(n)}catch(e){return false}};
   function show(n){if(later(n))return;let bar=$('.update-banner');
     if(!bar){bar=document.createElement('div');bar.className='update-banner';bar.setAttribute('role','status');bar.innerHTML='<span class="cu-text"></span><span class="cu-actions"><button type="button" class="cu-now">Jetzt aktualisieren</button><button type="button" class="cu-later">Später</button></span>';
-      bar.querySelector('.cu-later').onclick=()=>{try{sessionStorage.setItem('fahrten-update-later',bar.dataset.version)}catch(e){}bar.remove()};bar.querySelector('.cu-now').onclick=update;$('header.top').after(bar)}
+      bar.querySelector('.cu-later').onclick=()=>{try{sessionStorage.setItem('fahrten-manager-update-later',bar.dataset.version)}catch(e){}bar.remove()};bar.querySelector('.cu-now').onclick=update;$('header.top').after(bar)}
     bar.dataset.version=String(n);bar.querySelector('.cu-text').innerHTML=`Neue <b>Version ${verLabel(n)}</b> verfügbar (installiert: Version ${verLabel(mine)}). Deine Daten bleiben erhalten.`}
   async function check(){if(checking||document.visibilityState!=='visible'||Date.now()-last<60000)return;checking=true;last=Date.now();
     try{const r=await remote();if(r&&r>mine)show(r);else $('.update-banner')?.remove()}catch(e){}finally{checking=false}}

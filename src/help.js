@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Eigener Speicherbereich', 'Der Fahrten-Manager hält alle Daten in seiner eigenen Datenbank und liest oder ändert nie Daten der anderen Apps unter derselben Adresse – auch Backup und Wiederherstellen fassen nur eigene Daten an. Außerdem bittet er den Browser, die Daten dauerhaft aufzubewahren.', 'Hilfe · Daten & Geräte', '0.20'],
       ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
       ['Farbmenü wie in den anderen Apps', 'Das Menü hinter dem App-Symbol sieht jetzt aus wie im Finanz-Manager und Classroom-Manager: größere Vorschaubilder, Version und „Nach Updates suchen“ dezent unten – der Knopf bleibt immer rechts.', 'App-Symbol oben links', '0.18'],
       ['App weitergeben', 'In der Hilfe im Seitenmenü „Weitergeben“: Link zum Fahrten-Manager per AirDrop, Mail oder Nachricht an Kolleginnen und Kollegen schicken.', 'Hilfe · Weitergeben', '0.16'],
@@ -68,6 +69,8 @@ const HELP = (() => {
       ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine HTML-Datei – im Browser geöffnet zeigt sie eine lesbare Übersicht. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
       ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
       ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
+      ['Eigener Speicherbereich', 'Alle Web-Apps unter togruber2024.github.io teilen sich eine Adresse. Der Fahrten-Manager speichert trotzdem nur in seiner eigenen Datenbank „fahrten-manager“ und fasst die Daten anderer Apps (Classroom-Manager, Finanz-Manager …) nie an – auch nicht beim Backup oder Wiederherstellen.'],
+      ['Dauerhaft speichern', 'Die App bittet den Browser, die Daten dauerhaft aufzubewahren, damit sie bei knappem Speicher nicht automatisch gelöscht werden. Am sichersten ist die App auf dem Home-Bildschirm bzw. im Dock.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
     { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],
@@ -104,7 +107,7 @@ const HELP = (() => {
   document.body.append(dlg);
   const nav = dlg.querySelector('.help-nav'), content = dlg.querySelector('.help-content'), search = dlg.querySelector('.help-search');
   const vnum = v => { const m = /(\d+)\.(\d{1,2})/.exec(String(v || '')); return m ? +m[1] * 100 + +m[2] : 0; };
-  const SEEN = 'fahrten-help-news-seen';
+  const SEEN = 'fahrten-manager-help-news-seen';
   const newest = () => Math.max(0, ...C[0].items.map(it => vnum(it[3])));
   const unseen = () => newest() > (+lsGet(SEEN) || 0);
   let active = 'start';
@@ -133,7 +136,7 @@ const HELP = (() => {
   dlg.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); if (search.value) { search.value = ''; renderChapter(active); } else dlg.close(); });
   function open(chapter) {
     dlg.querySelector('.help-version').textContent = 'Version ' + verLabel(VERSION_FALLBACK); search.value = '';
-    let first = !lsGet('fahrten-help-seen'); lsSet('fahrten-help-seen', '1');
+    let first = !lsGet('fahrten-manager-help-seen'); lsSet('fahrten-manager-help-seen', '1');
     const ph = VIEW && VIEW.phase;
     renderChapter(typeof chapter === 'string' ? chapter : first ? 'start' : ph === 1 ? 'planung' : ph === 2 ? 'anmeldung' : ph === 4 ? 'abrechnung' : 'start');
     dlg.showModal(); content.focus();
