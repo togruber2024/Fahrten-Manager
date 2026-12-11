@@ -165,11 +165,21 @@ function render() {
 }
 
 // ---------- Startseite ----------
+function lostCard(n) {
+  const last = +lsGet('fahrten-manager-last-backup') || 0;
+  return `<div class="msg warn lost" style="margin-bottom:24px;padding:16px 18px"><div><b style="font-size:1.05rem">Daten fehlen</b>
+    <p class="just" style="margin:6px 0 0">Auf diesem Gerät ${n === 1 ? 'war zuletzt 1 Fahrt' : `waren zuletzt ${n} Fahrten`} gespeichert – jetzt ist der Speicher der App leer. Das passiert, wenn der Browser die Website-Daten gelöscht hat. Mit dem letzten Backup${last ? ` (vom ${new Date(last).toLocaleDateString('de-DE')})` : ''} ist alles wieder da; ohne Backup lässt sich jede Fahrt aus ihrer Excel-Datei neu öffnen.</p>
+    <div class="flex" style="margin-top:12px"><button class="btn primary" data-act="lostRestore">Backup laden …</button><button class="btn" data-act="lostDismiss">Ausblenden</button></div></div></div>`;
+}
+ACT.lostRestore = () => $('#fileIn').click();
+ACT.lostDismiss = async () => { await STORE.setCount(0); renderHome(); };
 async function renderHome() {
   CUR = null; CALC = null; document.documentElement.classList.remove('in-trip'); $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
   const trips = (await DB.all('trips')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const hasVorlage = !!(await DB.get('files', 'vorlage'));
-  let h = `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
+  const vorher = trips.length ? 0 : await STORE.getCount();
+  if (trips.length) STORE.setCount(trips.length);
+  let h = (vorher ? lostCard(vorher) : '') + `<h1>Meine Fahrten</h1><p class="sub">Der Assistent führt Schritt für Schritt durch Planung, Anmeldung, Zahlungen und Abrechnung – und füllt dabei die Excel-Planungsdatei der Schule aus. Alle Daten bleiben auf diesem Gerät.</p>
   <div class="grid g2" style="margin-bottom:24px">
     <div class="drop" id="drop" data-act="pick"><svg class="hi" style="width:30px;height:30px;color:var(--ui)" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></svg><b>Planungsdatei öffnen</b><span class="muted small">Excel-Datei (Schulfahrtentool) hierher ziehen oder antippen.<br>Auch eine schon ausgefüllte Datei oder eine Sicherung (.fahrt) lässt sich öffnen.</span></div>
     <div class="card"><h2>Neue Fahrt ohne Datei</h2><p class="muted small just">${hasVorlage ? 'Auf diesem Gerät ist eine leere Vorlage gespeichert. Damit lässt sich sofort eine neue Fahrt anlegen.' : 'Sobald einmal eine leere Planungsdatei geöffnet wurde, merkt sich die App diese Vorlage. Danach lassen sich neue Fahrten auch ohne Datei anlegen.'}</p>
@@ -243,7 +253,7 @@ ACT.pick = () => $('#fileIn').click();
 ACT.open = (el, e) => { if (e.target.closest('[data-act="delTrip"]')) return; openTrip(el.dataset.id); };
 ACT.delTrip = async (el, e) => { e.stopPropagation(); const t = await DB.get('trips', el.dataset.id);
   dialog(`<h2>Fahrt löschen?</h2><p>„${esc(tripName(t))}“ wird mit allen Angaben von diesem Gerät gelöscht. Die Excel-Datei im Fahrtenordner bleibt unberührt.</p><div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="delOk">Löschen</button></div>`);
-  $('#delOk').onclick = async () => { await DB.del('trips', t.id); await DB.del('files', t.id); $('#dlg').close(); renderHome(); toast('Fahrt gelöscht'); }; };
+  $('#delOk').onclick = async () => { await DB.del('trips', t.id); await DB.del('files', t.id); await STORE.setCount((await DB.all('trips')).length); $('#dlg').close(); renderHome(); toast('Fahrt gelöscht'); }; };
 ACT.newFromVorlage = async () => { const buf = await DB.get('files', 'vorlage'); if (!buf) return; const trip = { id: MODEL.uid(), fileName: 'Planungsdatei.xlsx', version: '', created: Date.now(), updated: Date.now(), d: MODEL.blank() };
   await DB.put('files', trip.id, buf); await DB.put('trips', trip.id, trip); await openTrip(trip.id); toast('Neue Fahrt angelegt. Den Dateinamen vergibt die App beim Speichern.'); };
 ACT.copy = async (el) => { const src = document.getElementById(el.dataset.src); const t = src ? src.innerText : (el.dataset.text || ''); try { await navigator.clipboard.writeText(t); toast('Kopiert'); } catch (e) { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); toast('Kopiert'); } };
@@ -295,7 +305,12 @@ const STORE=(()=>{
     // ältere Backups: {palette, theme}
     const m=Object.assign({},o.palette!=null?{'fahrten-manager-palette':o.palette}:{},o.theme!=null?{'fahrten-manager-theme':o.theme}:{},o);let n=0;
     for(const k of SETTINGS_KEYS)if(typeof m[k]==='string'&&m[k].length<40&&lsGet(k)==null){lsSet(k,m[k]);n++}return n}
-  return{migrate,persist,info,settings,restoreSettings}
+  // Merker „auf diesem Gerät lagen schon Fahrten“ – doppelt abgelegt (localStorage + eigener Cache), damit eine
+  // plötzlich leere Datenbank auffällt, auch wenn nur einer der beiden Speicher gelöscht wurde.
+  const MK='fahrten-manager-zuletzt-fahrten',MC='fahrten-manager-merker',MU='./__merker__';
+  async function setCount(n){n=Math.max(0,n|0);lsSet(MK,String(n));try{const c=await caches.open(MC);await c.put(MU,new Response(JSON.stringify({n,t:Date.now()})))}catch(e){}}
+  async function getCount(){let a=+lsGet(MK)||0,b=0;try{const c=await caches.open(MC),r=await c.match(MU);if(r)b=+(await r.json()).n||0}catch(e){}return Math.max(a,b)}
+  return{migrate,persist,info,settings,restoreSettings,setCount,getCount}
 })();
 STORE.migrate();
 const curPalette=()=>PALETTES[lsGet(PAL_KEY)]?lsGet(PAL_KEY):'blue';

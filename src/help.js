@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Warnung bei fehlenden Daten', 'Ist der Speicher der App plötzlich leer, obwohl hier schon Fahrten lagen (z. B. weil der Browser Website-Daten gelöscht hat), zeigt „Meine Fahrten“ oben „Daten fehlen“ mit einem Knopf zum Laden des Backups.', 'Meine Fahrten', '0.22'],
       ['Neues App-Symbol', 'Das App-Symbol hat jetzt denselben Stil wie Classroom-Manager und Nachschreib-Manager: blauer Verlauf, weißer Bus, oranger Haken-Knopf an derselben Stelle.', 'Dock · Home-Bildschirm', '0.21'],
       ['Eigener Speicherbereich', 'Der Fahrten-Manager hält alle Daten in seiner eigenen Datenbank und liest oder ändert nie Daten der anderen Apps unter derselben Adresse – auch Backup und Wiederherstellen fassen nur eigene Daten an. Außerdem bittet er den Browser, die Daten dauerhaft aufzubewahren.', 'Hilfe · Daten & Geräte', '0.20'],
       ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
@@ -72,6 +73,7 @@ const HELP = (() => {
       ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
       ['Eigener Speicherbereich', 'Alle Web-Apps unter togruber2024.github.io teilen sich eine Adresse. Der Fahrten-Manager speichert trotzdem nur in seiner eigenen Datenbank „fahrten-manager“ und fasst die Daten anderer Apps (Classroom-Manager, Finanz-Manager …) nie an – auch nicht beim Backup oder Wiederherstellen.'],
       ['Dauerhaft speichern', 'Die App bittet den Browser, die Daten dauerhaft aufzubewahren, damit sie bei knappem Speicher nicht automatisch gelöscht werden. Am sichersten ist die App auf dem Home-Bildschirm bzw. im Dock.'],
+      ['Daten fehlen?', 'Merkt die App, dass ihr Speicher leer ist, obwohl hier schon Fahrten lagen, erscheint oben „Daten fehlen“. „Backup laden …“ holt alles zurück; „Ausblenden“, wenn die Fahrten absichtlich weg sind.'],
       ['Sicher ist sicher', 'Wichtige Stände zusätzlich als Excel im Fahrtenordner speichern. Werden die Website-Daten des Browsers gelöscht, sind auch die Fahrten weg.']] },
     { id: 'gut', title: 'Gut zu wissen', cards: true, items: [
       ['Farbgestaltung', 'Hell, Automatisch oder Dunkel und neun Farben – wie im Classroom-Manager.', 'App-Symbol oben links'],

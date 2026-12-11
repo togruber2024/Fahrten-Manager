@@ -1,6 +1,6 @@
 // Fahrten-Manager – Service Worker
 // Bei jedem Update VERSION um 1 erhöhen. Die App zeigt sie als Versionsnummer an (1 = 0.01, 12 = 0.12, 100 = 1.00).
-const VERSION = 21;
+const VERSION = 22;
 const CACHE = 'fahrten-manager-v' + VERSION;
 const ASSETS = ['./', './index.html', './manifest.json', './jszip.min.js', './icon.svg', './app-icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './favicon-32.png', './vendor/pdfjs.js', './vendor/pdfjs-worker.js'];
 
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('fahrten-manager-') && k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('fahrten-manager-') && k !== CACHE && k !== 'fahrten-manager-merker') await caches.delete(k);
     await self.clients.claim();
   })());
 });
