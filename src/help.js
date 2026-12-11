@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Neues App-Symbol', 'Das App-Symbol hat jetzt denselben Stil wie Classroom-Manager und Nachschreib-Manager: blauer Verlauf, weißer Bus, oranger Haken-Knopf an derselben Stelle.', 'Dock · Home-Bildschirm', '0.21'],
       ['Eigener Speicherbereich', 'Der Fahrten-Manager hält alle Daten in seiner eigenen Datenbank und liest oder ändert nie Daten der anderen Apps unter derselben Adresse – auch Backup und Wiederherstellen fassen nur eigene Daten an. Außerdem bittet er den Browser, die Daten dauerhaft aufzubewahren.', 'Hilfe · Daten & Geräte', '0.20'],
       ['Längerer Fahrtname oben', 'Der Name der Fahrt in der Kopfzeile nutzt jetzt den ganzen freien Platz und wird erst gekürzt, wenn es wirklich eng wird. Beim Darüberfahren steht der volle Name.', 'Kopfzeile', '0.19'],
       ['Farbmenü wie in den anderen Apps', 'Das Menü hinter dem App-Symbol sieht jetzt aus wie im Finanz-Manager und Classroom-Manager: größere Vorschaubilder, Version und „Nach Updates suchen“ dezent unten – der Knopf bleibt immer rechts.', 'App-Symbol oben links', '0.18'],
