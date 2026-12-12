@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['App-Symbol: Haken ohne Ring', 'Der orange Haken-Knopf im App-Symbol hat keinen weißen Ring mehr, ist etwas kleiner und dunkler – wie bei allen Manager-Apps. Damit das Dock bzw. der Home-Bildschirm das neue Symbol zeigt, die App einmal entfernen und neu hinzufügen.', 'Dock · Home-Bildschirm', '0.23'],
       ['Warnung bei fehlenden Daten', 'Ist der Speicher der App plötzlich leer, obwohl hier schon Fahrten lagen (z. B. weil der Browser Website-Daten gelöscht hat), zeigt „Meine Fahrten“ oben „Daten fehlen“ mit einem Knopf zum Laden des Backups.', 'Meine Fahrten', '0.22'],
       ['Neues App-Symbol', 'Das App-Symbol hat jetzt denselben Stil wie Classroom-Manager und Nachschreib-Manager: blauer Verlauf, weißer Bus, oranger Haken-Knopf an derselben Stelle.', 'Dock · Home-Bildschirm', '0.21'],
       ['Eigener Speicherbereich', 'Der Fahrten-Manager hält alle Daten in seiner eigenen Datenbank und liest oder ändert nie Daten der anderen Apps unter derselben Adresse – auch Backup und Wiederherstellen fassen nur eigene Daten an. Außerdem bittet er den Browser, die Daten dauerhaft aufzubewahren.', 'Hilfe · Daten & Geräte', '0.20'],
