@@ -3,6 +3,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['Backup wie im Nachschreib-Manager', 'Das Backup-Menü hat jetzt „Jetzt sichern“, „Wiederherstellen …“ und „Alle Backup-Optionen …“: Speicherort, automatische Sicherung in einen Ordner, Verschlüsselung mit Touch ID, Komplettsicherung, Speicher, Daten prüfen und Wiederherstellen rückgängig machen. Backups lassen sich auch einfach ins Fenster ziehen.', 'Backup oben rechts', '0.24'],
       ['App-Symbol: Haken ohne Ring', 'Der orange Haken-Knopf im App-Symbol hat keinen weißen Ring mehr, ist etwas kleiner und dunkler – wie bei allen Manager-Apps. Damit das Dock bzw. der Home-Bildschirm das neue Symbol zeigt, die App einmal entfernen und neu hinzufügen.', 'Dock · Home-Bildschirm', '0.23'],
       ['Warnung bei fehlenden Daten', 'Ist der Speicher der App plötzlich leer, obwohl hier schon Fahrten lagen (z. B. weil der Browser Website-Daten gelöscht hat), zeigt „Meine Fahrten“ oben „Daten fehlen“ mit einem Knopf zum Laden des Backups.', 'Meine Fahrten', '0.22'],
       ['Neues App-Symbol', 'Das App-Symbol hat jetzt denselben Stil wie Classroom-Manager und Nachschreib-Manager: blauer Verlauf, weißer Bus, oranger Haken-Knopf an derselben Stelle.', 'Dock · Home-Bildschirm', '0.21'],
@@ -69,7 +70,9 @@ const HELP = (() => {
     { id: 'daten', title: 'Daten & Geräte', items: [
       ['Wo liegen die Daten?', 'Nur auf diesem Gerät im Browser. Nichts wird ins Internet geschickt.'],
       ['Mehrere Fahrten', 'Jede geöffnete Datei wird eine eigene Fahrt unter „Meine Fahrten“ – mit eigener Excel-Datei und eigenem Fortschritt.'],
-      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen und Vorlage) in eine HTML-Datei – im Browser geöffnet zeigt sie eine lesbare Übersicht. „Öffnen …“ lädt ein Backup: Fahrten mit gleichem Namen werden durch den Stand aus dem Backup ersetzt, andere bleiben erhalten.'],
+      ['Backup', '„Backup“ oben rechts → „Jetzt sichern“ speichert alle Fahrten (mit Excel-Dateien, Häkchen, Notizen und Vorlage) in eine HTML-Datei – im Browser geöffnet zeigt sie eine lesbare Übersicht. „Wiederherstellen …“ lädt ein Backup (oder die Datei einfach ins Fenster ziehen): Fahrten aus dem Backup werden hinzugefügt bzw. ersetzt, andere bleiben erhalten. Das lässt sich rückgängig machen.'],
+      ['Alle Backup-Optionen', 'Speicherort (Downloads, jedes Mal fragen oder fester Ordner), automatische Sicherung in einen Ordner 30 Minuten nach der letzten Eingabe, Verschlüsselung mit Touch ID und Notfall-Passwort, Komplettsicherung für ein neues Gerät, Speicheranzeige, Daten prüfen und Fahrten von diesem Gerät löschen. Ordner und automatische Sicherung gibt es nur in Chrome bzw. Edge.'],
+      ['Erinnerung', 'Ein oranger Punkt am Backup-Knopf erscheint, wenn seit 7 Tagen kein Backup gemacht wurde oder seitdem viele Änderungen dazugekommen sind.'],
       ['Gerät wechseln', 'Am einfachsten per Backup (z. B. über iCloud oder AirDrop). Eine einzelne Fahrt geht auch als „Sicherung (.fahrt)“ aus der Übersicht oder als Excel-Datei.'],
       ['Backup-Erinnerung', 'Ist das letzte Backup älter als eine Woche, zeigt der Knopf „Backup“ einen orangen Punkt.'],
       ['Eigener Speicherbereich', 'Alle Web-Apps unter togruber2024.github.io teilen sich eine Adresse. Der Fahrten-Manager speichert trotzdem nur in seiner eigenen Datenbank „fahrten-manager“ und fasst die Daten anderer Apps (Classroom-Manager, Finanz-Manager …) nie an – auch nicht beim Backup oder Wiederherstellen.'],

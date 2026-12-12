@@ -1,6 +1,6 @@
 // Fahrten-Manager – Service Worker
 // Bei jedem Update VERSION um 1 erhöhen. Die App zeigt sie als Versionsnummer an (1 = 0.01, 12 = 0.12, 100 = 1.00).
-const VERSION = 23;
+const VERSION = 24;
 const CACHE = 'fahrten-manager-v' + VERSION;
 const ASSETS = ['./', './index.html', './manifest.json', './jszip.min.js', './icon.svg', './app-icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './favicon-32.png', './vendor/pdfjs.js', './vendor/pdfjs-worker.js'];
 

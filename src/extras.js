@@ -1,17 +1,6 @@
-// ---------- Backup aller Fahrten (wie im Classroom-Manager: „Backup“ → Jetzt sichern / Öffnen …) ----------
-const BACKUP_KEY = 'fahrten-manager-last-backup';
+// ---------- Backup: Hilfsfunktionen und lesbare HTML-Seite (Menü und Fenster: src/backup.js) ----------
 const b64of = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const bufOf = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
-async function backupAll() {
-  if (CUR) await saveTrip();
-  const trips = await DB.all('trips'), out = [];
-  for (const t of trips) { const f = await DB.get('files', t.id); out.push({ trip: t, file: f ? b64of(f) : null, view: f ? await tripView(t, f) : null }); }
-  const vorlage = await DB.get('files', 'vorlage');
-  const data = { app: 'Fahrten-Manager', v: 2, saved: new Date().toISOString(), version: VERSION_FALLBACK, trips: out, vorlage: vorlage ? b64of(vorlage) : null, settings: STORE.settings() };
-  const now = new Date(), pad = x => String(x).padStart(2, '0'), stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}`;
-  download(backupHtml(data), `Fahrten-Manager-${stamp}.html`, 'text/html');
-  lsSet(BACKUP_KEY, String(Date.now())); backupState(); toast(`Backup gespeichert (${out.length} ${out.length === 1 ? 'Fahrt' : 'Fahrten'})`);
-}
 // Lesbare Zusammenfassung je Fahrt für die HTML-Ansicht (wird beim Sichern mit den Formeln der Datei berechnet)
 async function tripView(t, buf) {
   const d = Object.assign(MODEL.blank(), t.d), v = { name: tripName(t), kpi: {}, steps: [], letter: null, status: [] };
@@ -32,11 +21,17 @@ async function tripView(t, buf) {
 
 // Backup als HTML-Datei (wie im Classroom-Manager): Daten in <script id="fmbk" type="application/json">.
 // Finder-Vorschau (ohne Skripte): kurze Übersicht ohne Namen. Im Browser: alle Angaben je Fahrt – Kennzahlen, Fortschritt, Eckdaten, Kosten, Teilnehmerliste, Elternbrief.
-function backupHtml(data) {
+function backupHtml(data, text, locked) {
+  if (text == null) text = JSON.stringify(data);
+  const json = text.replace(/</g, '\\u003c');
+  const when = new Date(data.saved || data.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }), art = data.full ? 'Komplettsicherung' : 'Backup';
+  if (locked) return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Fahrten-Manager · ${art} vom ${when}</title>
+<style>body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#1d2b40;background:#f6f8fc}.w{max-width:520px;margin:70px auto;padding:0 20px;text-align:center}.w div{font-size:40px}.m{color:#6b7a90}</style></head><body>
+<div class="w"><div>🔒</div><h1>Verschlüsseltes ${art}</h1><p class="m">Fahrten-Manager · ${art} vom ${when}</p><p class="m">Der Inhalt lässt sich nur in der App ansehen: Fahrten-Manager → Backup → Wiederherstellen …, dann Touch ID oder das Notfall-Passwort.</p></div>
+<script id="fmbk" type="application/json">${json}</` + `script></body></html>`;
   const H = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dt = iso => iso ? iso.split('-').reverse().join('.') : '';
   const rows = data.trips.map(x => { const d = x.trip.d || {}; return `<tr><td><b>${H((x.view && x.view.name) || tripName(x.trip))}</b></td><td>${H(dt(d.von))}${d.bis && d.bis !== d.von ? ' – ' + H(dt(d.bis)) : ''}</td><td>${H(d.klassen || '')}</td><td class="r">${(d.schueler || []).length || '–'}</td></tr>`; }).join('');
-  const json = JSON.stringify(data).replace(/</g, '\\u003c');
   const viewer = function () {
     const j = JSON.parse(document.getElementById('fmbk').textContent);
     const H = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -106,46 +101,13 @@ pre{white-space:pre-wrap;font:inherit;margin:10px 0 0;background:#f7f9fc;border-
 @media(max-width:800px){.lay{display:block}.side{width:auto;border-right:0;border-bottom:1px solid #dde3ec}.two,.ph{grid-template-columns:1fr}#main{padding:16px}}
 @media print{.side,.top,.fl{display:none}.lay{display:block}body{background:#fff}}
 </style></head><body>
-<div id="ql" class="w"><div class="k">Fahrten-Manager · Backup vom ${H(new Date(data.saved).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))} · Version ${H(verLabel(data.version))}</div>
-<h1>${data.trips.length} ${data.trips.length === 1 ? 'Fahrt' : 'Fahrten'}</h1><p class="sub">Zum Wiederherstellen im Fahrten-Manager „Backup → Öffnen …“ wählen und diese Datei laden.</p>
+<div id="ql" class="w"><div class="k">Fahrten-Manager · ${art} vom ${H(when)} · Version ${H(verLabel(data.version))}</div>
+<h1>${data.trips.length} ${data.trips.length === 1 ? 'Fahrt' : 'Fahrten'}</h1><p class="sub">Zum Wiederherstellen im Fahrten-Manager „Backup → Wiederherstellen …“ wählen und diese Datei laden – oder die Datei einfach ins Fenster ziehen.</p>
 <table><tr><th>Fahrt</th><th>Datum</th><th>Klassen</th><th class="r">Schüler/innen</th></tr>${rows}</table>
 <div class="nt">Im Browser geöffnet zeigt diese Datei alle Angaben: Kennzahlen, Fortschritt, Eckdaten, Kosten, Begleitung, Teilnehmerliste mit Zahlungsstatus und den Elternbrief.</div></div>
-<div id="app" hidden><div class="top"><b>Fahrten-Manager · Backup</b><span class="m">${H(new Date(data.saved).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))} · Version ${H(verLabel(data.version))} · Wiederherstellen: im Fahrten-Manager „Backup → Öffnen …“</span></div>
+<div id="app" hidden><div class="top"><b>Fahrten-Manager · ${art}</b><span class="m">${H(when)} · Version ${H(verLabel(data.version))} · Wiederherstellen: im Fahrten-Manager „Backup → Wiederherstellen …“</span></div>
 <div class="lay"><nav class="side"></nav><div id="main"></div></div></div>
 <script id="fmbk" type="application/json">${json}</` + `script><script>(${viewer.toString()})()</` + `script></body></html>`;
-}
-
-async function restoreAll(j) {
-  const ex = new Set((await DB.all('trips')).map(t => t.id));
-  const neu = j.trips.filter(x => !ex.has(x.trip.id)).length, gleich = j.trips.length - neu;
-  dialog(`<h2>Backup öffnen</h2><p class="just">Das Backup vom <b>${new Date(j.saved).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</b> enthält ${j.trips.length} ${j.trips.length === 1 ? 'Fahrt' : 'Fahrten'}.</p>
-    <p class="just">${neu ? `${neu} ${neu === 1 ? 'Fahrt wird' : 'Fahrten werden'} hinzugefügt. ` : ''}${gleich ? `${gleich} ${gleich === 1 ? 'Fahrt gibt' : 'Fahrten gibt'} es schon auf diesem Gerät – ${gleich === 1 ? 'sie wird' : 'sie werden'} durch den Stand aus dem Backup ersetzt.` : ''} Andere Fahrten auf diesem Gerät bleiben erhalten.</p>
-    <div class="flex" style="justify-content:flex-end;margin-top:16px"><button class="btn" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn primary" id="rsOk">Wiederherstellen</button></div>`);
-  $('#rsOk').onclick = async () => {
-    for (const x of j.trips) { if (x.file) await DB.put('files', x.trip.id, bufOf(x.file)); await DB.put('trips', x.trip.id, x.trip); }
-    if (j.vorlage && !(await DB.get('files', 'vorlage'))) await DB.put('files', 'vorlage', bufOf(j.vorlage));
-    if (STORE.restoreSettings(j.settings)) applyTheme();
-    STORE.persist();
-    $('#dlg').close(); CUR = null; VIEW = { phase: 'home' }; renderHome(); toast('Backup wiederhergestellt');
-  };
-}
-function backupState() {
-  const b = $('#backupBtn'); if (!b) return; const last = +lsGet(BACKUP_KEY) || 0, days = last ? Math.floor((Date.now() - last) / 864e5) : null;
-  DB.all('trips').then(ts => { const due = ts.length && (days == null || days >= 7); b.classList.toggle('due', !!due);
-    b.title = last ? `Letztes Backup: ${new Date(last).toLocaleDateString('de-DE')}${due ? ' – mal wieder sichern' : ''}` : (ts.length ? 'Noch kein Backup gespeichert' : 'Backup'); });
-}
-{
-  const btn = document.createElement('button'); btn.className = 'btn'; btn.id = 'backupBtn'; btn.setAttribute('aria-haspopup', 'menu');
-  btn.innerHTML = '<svg class="hi" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M5 20h14"/></svg><span class="lbl">Backup</span><svg class="hi" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
-  $('#helpBtn').after(btn);
-  const menu = document.createElement('div'); menu.className = 'tabmenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
-  menu.innerHTML = `<button type="button" data-bk="save"><svg class="hi" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M5 20h14"/></svg><span>Jetzt sichern<small>alle Fahrten in einer Datei</small></span></button>
-    <button type="button" data-bk="open"><svg class="hi" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Öffnen …<small>Backup oder Sicherung laden</small></span></button>`;
-  document.body.append(menu);
-  const close = () => { menu.hidden = true; removeEventListener('pointerdown', off, true); }, off = e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
-  btn.onclick = () => { if (!menu.hidden) { close(); return; } menu.hidden = false; const r = btn.getBoundingClientRect(); menu.style.top = (r.bottom + 6) + 'px'; menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px'; addEventListener('pointerdown', off, true); };
-  menu.onclick = e => { const b = e.target.closest('[data-bk]'); if (!b) return; close(); if (b.dataset.bk === 'save') backupAll(); else $('#fileIn').click(); };
-  backupState();
 }
 
 // ---------- iPhone: Phasen als Leiste unten (wie im Classroom-Manager) ----------

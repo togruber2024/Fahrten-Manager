@@ -32,7 +32,7 @@ const DB = (() => {
   let db;
   const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('fahrten-manager', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips'); r.result.createObjectStore('files'); }; r.onsuccess = () => { db = r.result; res(db); }; r.onerror = () => rej(r.error); });
   const tx = (store, mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store); const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
-  return { get: (s, k) => tx(s, 'readonly', st => st.get(k)), put: (s, k, v) => tx(s, 'readwrite', st => st.put(v, k)), del: (s, k) => tx(s, 'readwrite', st => st.delete(k)), all: s => tx(s, 'readonly', st => st.getAll()) };
+  return { get: (s, k) => tx(s, 'readonly', st => st.get(k)), put: (s, k, v) => tx(s, 'readwrite', st => st.put(v, k)), del: (s, k) => tx(s, 'readwrite', st => st.delete(k)), all: s => tx(s, 'readonly', st => st.getAll()), keys: s => tx(s, 'readonly', st => st.getAllKeys()), clear: s => tx(s, 'readwrite', st => st.clear()) };
 })();
 
 // ---------- Zustand ----------
@@ -171,7 +171,7 @@ function lostCard(n) {
     <p class="just" style="margin:6px 0 0">Auf diesem Gerät ${n === 1 ? 'war zuletzt 1 Fahrt' : `waren zuletzt ${n} Fahrten`} gespeichert – jetzt ist der Speicher der App leer. Das passiert, wenn der Browser die Website-Daten gelöscht hat. Mit dem letzten Backup${last ? ` (vom ${new Date(last).toLocaleDateString('de-DE')})` : ''} ist alles wieder da; ohne Backup lässt sich jede Fahrt aus ihrer Excel-Datei neu öffnen.</p>
     <div class="flex" style="margin-top:12px"><button class="btn primary" data-act="lostRestore">Backup laden …</button><button class="btn" data-act="lostDismiss">Ausblenden</button></div></div></div>`;
 }
-ACT.lostRestore = () => $('#fileIn').click();
+ACT.lostRestore = () => BK.pick();
 ACT.lostDismiss = async () => { await STORE.setCount(0); renderHome(); };
 async function renderHome() {
   CUR = null; CALC = null; document.documentElement.classList.remove('in-trip'); $('#topTrip').classList.add('hide'); $('#exportBtn').classList.add('hide');
@@ -200,7 +200,6 @@ async function renderHome() {
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 }
 function progress(d) { return [1, 2, 3, 4].map(ph => { const list = VSTEPS(d).filter(s => s.phase === ph); if (!list.length) return 0; const saved = CUR; return list.filter(s => { try { return s.status && s.status(d) === 'done'; } catch (e) { return false; } }).length / list.length; }); }
 
@@ -209,8 +208,8 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 async function openFile(f) {
   try {
     const buf = await f.arrayBuffer();
-    if (/\.(html?)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x3c) { const m = new TextDecoder().decode(buf).match(/<script id="fmbk" type="application\/json">([\s\S]*?)<\/script>/); if (!m) throw new Error('Diese HTML-Datei enthält kein Fahrten-Manager-Backup.'); return restoreAll(JSON.parse(m[1])); }
-    if (/\.(fahrt|json)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) { const j = JSON.parse(new TextDecoder().decode(buf)); if (j.app === 'Fahrten-Manager' && j.trips) return restoreAll(j); return restoreBackup(buf); }
+    if (/\.(html?)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x3c) return BK.restoreFile(f);
+    if (/\.(fahrt|json)$/i.test(f.name) || new Uint8Array(buf)[0] === 0x7b) return BK.restoreFile(f);
     const book = await XL.load(buf);
     if (!book.byName.Kostenplan || !book.byName['TN-Verw'] || !book.byName.Angaben) { dialog('<h2>Unbekannte Datei</h2><p>Diese Excel-Datei sieht nicht wie das Schulfahrtentool aus (Blätter „Kostenplan“, „Angaben“, „TN-Verw“ fehlen).</p>'); return; }
     const ver = (book.cells.Checkliste && book.cells.Checkliste.get('E2') || {}).v || '';
