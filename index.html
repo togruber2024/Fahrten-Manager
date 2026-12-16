@@ -1062,7 +1062,7 @@ const MODEL = (() => {
 })();
 
 // ---------- Fahrten-Manager: Grundgerüst ----------
-const VERSION_FALLBACK = 24; // = VERSION in sw.js (1 = 0.01)
+const VERSION_FALLBACK = 25; // = VERSION in sw.js (1 = 0.01)
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
@@ -1920,6 +1920,7 @@ const HELP = (() => {
   // „Neu“: [Titel, Text, Wo, Version] – neueste oben, bei jeder Version pflegen
   const C = [
     { id: 'neu', title: 'Neu', cards: true, news: true, items: [
+      ['App-Symbol wie bei den anderen Apps', 'Das App-Symbol ist jetzt genauso aufgebaut wie bei Classroom-, Finanz- und Nachschreib-Manager (mit leichtem Schatten, ohne runden Zuschnitt). Damit Mac und Chrome das neue Symbol zeigen, die App in Chrome einmal deinstallieren und neu installieren.', 'App-Symbol', '0.25'],
       ['Backup wie im Nachschreib-Manager', 'Das Backup-Menü hat jetzt „Jetzt sichern“, „Wiederherstellen …“ und „Alle Backup-Optionen …“: Speicherort, automatische Sicherung in einen Ordner, Verschlüsselung mit Touch ID, Komplettsicherung, Speicher, Daten prüfen und Wiederherstellen rückgängig machen. Backups lassen sich auch einfach ins Fenster ziehen.', 'Backup oben rechts', '0.24'],
       ['App-Symbol: Haken ohne Ring', 'Der orange Haken-Knopf im App-Symbol hat keinen weißen Ring mehr, ist etwas kleiner und dunkler – wie bei allen Manager-Apps. Damit das Dock bzw. der Home-Bildschirm das neue Symbol zeigt, die App einmal entfernen und neu hinzufügen.', 'Dock · Home-Bildschirm', '0.23'],
       ['Warnung bei fehlenden Daten', 'Ist der Speicher der App plötzlich leer, obwohl hier schon Fahrten lagen (z. B. weil der Browser Website-Daten gelöscht hat), zeigt „Meine Fahrten“ oben „Daten fehlen“ mit einem Knopf zum Laden des Backups.', 'Meine Fahrten', '0.22'],
